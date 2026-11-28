@@ -185,6 +185,25 @@ public class RoomController {
     return "redirect:/rooms/" + roomId;
   }
 
+  @GetMapping("/rooms/{roomId}/teams")
+  public ResponseEntity<Map<Integer, List<String>>> teams(@PathVariable long roomId,
+      HttpSession session) {
+    if (session.getAttribute("role") == null || session.getAttribute("username") == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    Room room = rooms.get(roomId);
+    if (room == null) {
+      return ResponseEntity.notFound().build();
+    }
+
+    Map<Integer, List<String>> teams = new TreeMap<>();
+    for (TeamMapper.TeamMemberRow row : teamMapper.selectMembersByRoom(roomId)) {
+      teams.computeIfAbsent(row.teamNumber(), k -> new ArrayList<>()).add(row.username());
+    }
+    return ResponseEntity.ok(teams);
+  }
+
   public static class Room {
 
     private final long id;

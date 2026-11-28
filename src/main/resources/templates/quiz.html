@@ -10,13 +10,56 @@
   <main>
     <h1>クイズ</h1>
 
-    <form th:if="${isAdmin and !quizStarted}" action="/quiz/start" method="post">
+    <form th:if="${teamNumber == null and isAdmin and !quizStarted}" action="/quiz/start" method="post">
       <button type="submit">問題を開始</button>
     </form>
 
-    <p th:if="${!quizStarted}">管理者が問題を開始するまでお待ちください。</p>
+    <p th:if="${teamNumber == null and !quizStarted}">管理者が問題を開始するまでお待ちください。</p>
 
-    <section th:if="${question != null}">
+    <section th:if="${teamNumber != null}">
+      <h2 th:text="${'チーム ' + teamNumber}">チーム</h2>
+      <p>チーム得点: <span id="team-score" th:text="${teamScore}">0</span></p>
+      <p th:if="${question == null}">管理者がチーム戦の問題を開始するまでお待ちください。</p>
+
+      <section th:if="${question != null}">
+        <h3 id="team-question-text" th:text="${question.questionText}">問題文</h3>
+        <p id="team-next-respondent">回答担当者: <span th:text="${nextRespondent}">担当者</span></p>
+
+        <div id="claim-answer-area">
+          <form th:if="${!isAdmin and username == nextRespondent and !canAnswer}" th:action="@{/quiz/team/{roomId}/claim(roomId=${roomId})}" method="post">
+            <button type="submit">解答権を得る</button>
+          </form>
+        </div>
+
+        <form th:if="${!isAdmin}" th:action="@{/quiz/team/{roomId}/answer(roomId=${roomId})}" method="post">
+          <button type="submit" name="option" value="1" th:text="${question.optionA}"
+              th:disabled="${!canAnswer}">選択肢A</button>
+          <button type="submit" name="option" value="2" th:text="${question.optionB}"
+              th:disabled="${!canAnswer}">選択肢B</button>
+          <button type="submit" name="option" value="3" th:text="${question.optionC}"
+              th:disabled="${!canAnswer}">選択肢C</button>
+          <button type="submit" name="option" value="4" th:text="${question.optionD}"
+              th:disabled="${!canAnswer}">選択肢D</button>
+        </form>
+
+        <div>
+          <h3>チーム内チャット</h3>
+          <ul id="team-chat-list">
+            <li th:each="chat : ${chatMessages}" th:text="${chat.username + ': ' + chat.message}">メッセージ</li>
+          </ul>
+          <form th:if="${!isAdmin}" th:action="@{/quiz/team/{roomId}/chat(roomId=${roomId})}" method="post">
+            <input type="text" name="message" required maxlength="255">
+            <button type="submit">送信</button>
+          </form>
+        </div>
+      </section>
+
+      <form th:if="${isAdmin}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
+        <button type="submit">次の問題へ</button>
+      </form>
+    </section>
+
+    <section th:if="${teamNumber == null and question != null}">
       <h2 th:text="${question.questionText}">問題文</h2>
       <p th:if="${answerMessage != null}" th:text="${answerMessage}"></p>
       <p>得点: <span th:text="${score}">0</span></p>
@@ -28,7 +71,125 @@
         <button type="submit" name="option" value="4" th:text="${question.optionD}">選択肢D</button>
       </form>
     </section>
+
+    <section th:if="${teamQuiz != null and teamQuiz and isAdmin}">
+      <h2>チーム戦管理画面</h2>
+      <h3 th:if="${question != null}" th:text="${question.questionText}">問題文</h3>
+
+      <div th:if="${teamStates != null}">
+        <h3>チーム得点</h3>
+        <div id="admin-team-scores">
+          <p th:each="entry : ${teamStates}" th:text="${'チーム ' + entry.key + ': ' + entry.value.score + '点'}">チーム得点</p>
+        </div>
+      </div>
+
+      <form th:if="${question != null}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
+        <button type="submit">次の問題へ</button>
+      </form>
+    </section>
   </main>
+
+  <script th:if="${teamNumber != null}" th:inline="javascript">
+    const chatList = document.getElementById("team-chat-list");
+    const roomId = /*[[${roomId}]]*/ 0;
+
+    async function refreshTeamChat() {
+      try {
+        const response = await fetch(`/quiz/team/${roomId}/chat`);
+        if (!response.ok) return;
+        const messages = await response.json();
+        chatList.replaceChildren(...messages.map((chat) => {
+          const item = document.createElement("li");
+          item.textContent = `${chat.username}: ${chat.message}`;
+          return item;
+        }));
+      } catch (error) {
+        console.error("チームチャットの更新に失敗しました。", error);
+      }
+    }
+
+    async function refreshTeamState() {
+      try {
+        const response = await fetch(`/quiz/team/${roomId}/state`);
+        if (!response.ok) return;
+        const state = await response.json();
+
+        const score = document.getElementById("team-score");
+        if (score) score.textContent = state.teamScore;
+
+        if (state.questionText) {
+          const question = document.getElementById("team-question-text");
+          if (question) question.textContent = state.questionText;
+
+          const respondent = document.getElementById("team-next-respondent");
+          if (respondent) respondent.textContent = `回答担当者: ${state.nextRespondent}`;
+
+          const claimArea = document.getElementById("claim-answer-area");
+          if (claimArea) {
+            claimArea.replaceChildren();
+            if (state.canClaimAnswer) {
+              const form = document.createElement("form");
+              form.action = `/quiz/team/${roomId}/claim`;
+              form.method = "post";
+              const button = document.createElement("button");
+              button.type = "submit";
+              button.textContent = "解答権を得る";
+              form.appendChild(button);
+              claimArea.appendChild(form);
+            }
+          }
+
+          ["optionA", "optionB", "optionC", "optionD"].forEach((key, index) => {
+            const button = document.querySelector(`button[name="option"][value="${index + 1}"]`);
+            if (button && state[key]) {
+              button.textContent = state[key];
+              button.disabled = !state.canAnswer;
+            }
+          });
+        }
+      } catch (error) {
+        console.error("チームクイズ状態の更新に失敗しました。", error);
+      }
+    }
+
+    refreshTeamChat();
+    refreshTeamState();
+    window.setInterval(refreshTeamChat, 3000);
+    window.setInterval(refreshTeamState, 3000);
+  </script>
+
+  <script th:if="${teamQuiz != null and teamQuiz and isAdmin}" th:inline="javascript">
+    const adminRoomId = /*[[${roomId}]]*/ 0;
+
+    async function refreshAdminTeamState() {
+      try {
+        const response = await fetch(`/quiz/team/${adminRoomId}/state`);
+        if (!response.ok) return;
+        const state = await response.json();
+
+        if (state.questionText) {
+          const heading = document.querySelector("section section h3");
+          if (heading) heading.textContent = state.questionText;
+        }
+
+        if (state.teamStates) {
+          const teamContainer = document.getElementById("admin-team-scores");
+          if (teamContainer) {
+            teamContainer.replaceChildren(...Object.entries(state.teamStates).map(([teamNumber, team]) => {
+              const item = document.createElement("p");
+              item.textContent = `チーム ${teamNumber}: ${team.score}点`;
+              return item;
+            }));
+          }
+        }
+      } catch (error) {
+        console.error("管理者チーム状態の更新に失敗しました。", error);
+      }
+    }
+
+    refreshAdminTeamState();
+    window.setInterval(refreshAdminTeamState, 3000);
+  </script>
 </body>
 
 </html>

@@ -91,6 +91,9 @@ class RoomControllerTest {
         .andExpect(view().name("room"))
         .andExpect(content().string(containsString("チーム戦")))
         .andExpect(content().string(containsString("participant")))
+        .andExpect(content().string(containsString("window.setInterval(checkQuizStarted, 3000)")))
+        .andExpect(content().string(containsString("/quiz/team/${roomId}/status")))
+        .andExpect(content().string(containsString("/quiz/team/${roomId}")))
         .andExpect(content().string(not(containsString("現在の部屋"))))
         .andExpect(content().string(not(containsString("ゲーム開始"))));
   }
