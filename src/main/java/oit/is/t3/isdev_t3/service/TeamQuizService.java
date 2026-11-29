@@ -12,6 +12,8 @@ import oit.is.t3.isdev_t3.model.QuizQuestion;
 @Service
 public class TeamQuizService {
 
+  private static final int TARGET_SCORE = 30;
+
   private final Map<Long, TeamRoomState> rooms = new ConcurrentHashMap<>();
 
   public synchronized void startRoom(long roomId, Map<Integer, List<String>> teams,
@@ -71,7 +73,7 @@ public class TeamQuizService {
 
   public synchronized boolean claimAnswer(long roomId, int teamNumber, String username) {
     TeamRoomState state = rooms.get(roomId);
-    if (state == null || state.answeringTeamNumber != null) {
+    if (state == null || state.answeringTeamNumber != null || state.finished) {
       return false;
     }
     TeamState team = state.teams.get(teamNumber);
@@ -100,7 +102,7 @@ public class TeamQuizService {
   public synchronized AnswerResult answer(long roomId, int teamNumber, String username,
       int selectedOption) {
     TeamRoomState state = rooms.get(roomId);
-    if (state == null) {
+    if (state == null || state.finished) {
       return AnswerResult.notAllowed(getTeamScore(roomId, teamNumber));
     }
     TeamState team = state.teams.get(teamNumber);
@@ -112,6 +114,11 @@ public class TeamQuizService {
     team.score += correct ? 10 : -10;
     team.answered = true;
     state.answeringTeamNumber = null;
+
+    if (team.score >= TARGET_SCORE) {
+      state.finished = true;
+    }
+
     return new AnswerResult(true, correct, team.score);
   }
 
@@ -172,7 +179,7 @@ public class TeamQuizService {
 
   public synchronized boolean canClaimAnswer(long roomId, int teamNumber, String username) {
     TeamRoomState state = rooms.get(roomId);
-    if (state == null || state.answeringTeamNumber != null) {
+    if (state == null || state.answeringTeamNumber != null || state.finished) {
       return false;
     }
     TeamState team = state.teams.get(teamNumber);
@@ -183,6 +190,21 @@ public class TeamQuizService {
   public synchronized Integer getAnsweringTeamNumber(long roomId) {
     TeamRoomState state = rooms.get(roomId);
     return state == null ? null : state.answeringTeamNumber;
+  }
+
+  public synchronized boolean isFinished(long roomId) {
+    TeamRoomState state = rooms.get(roomId);
+    return state != null && state.finished;
+  }
+
+  public synchronized Map<Integer, Integer> getFinalTeamScores(long roomId) {
+    TeamRoomState state = rooms.get(roomId);
+    if (state == null) {
+      return Map.of();
+    }
+    Map<Integer, Integer> scores = new LinkedHashMap<>();
+    state.teams.forEach((num, team) -> scores.put(num, team.score));
+    return scores;
   }
 
   public record ChatMessage(String username, String message) {
@@ -199,6 +221,7 @@ public class TeamQuizService {
     private QuizQuestion question;
     private final Map<Integer, TeamState> teams;
     private Integer answeringTeamNumber;
+    private boolean finished;
 
     TeamRoomState(QuizQuestion question, Map<Integer, TeamState> teams) {
       this.question = question;

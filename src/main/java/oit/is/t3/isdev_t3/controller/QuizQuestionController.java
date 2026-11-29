@@ -57,6 +57,30 @@ public class QuizQuestionController {
     return "redirect:/quiz";
   }
 
+  @PostMapping("/quiz/next")
+  public String nextQuestion(HttpSession session) {
+    if (!"ADMIN".equals(session.getAttribute("role"))) {
+      return "redirect:/login";
+    }
+    List<QuizQuestion> questions = quizQuestionMapper.findAll();
+    if (questions.isEmpty()) {
+      return "redirect:/quiz";
+    }
+    QuizQuestion current = quizAnswerService.getCurrentQuestion();
+    int currentIndex = 0;
+    if (current != null) {
+      for (int i = 0; i < questions.size(); i++) {
+        if (questions.get(i).getId() == current.getId()) {
+          currentIndex = i;
+          break;
+        }
+      }
+    }
+    int nextIndex = (currentIndex + 1) % questions.size();
+    quizAnswerService.nextQuestion(questions.get(nextIndex));
+    return "redirect:/quiz";
+  }
+
   @GetMapping("/quiz/status")
   public ResponseEntity<Boolean> quizStatus(HttpSession session) {
     if (session.getAttribute("role") == null) {

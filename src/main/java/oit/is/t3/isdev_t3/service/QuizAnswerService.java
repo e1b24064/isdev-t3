@@ -8,16 +8,26 @@ import org.springframework.stereotype.Service;
 @Service
 public class QuizAnswerService {
 
+  private static final int TARGET_SCORE = 30;
+
   private QuizQuestion currentQuestion;
   private String answerer;
   private boolean answered;
+  private boolean finished;
   private final Map<String, Integer> scores = new HashMap<>();
 
   public synchronized void start(QuizQuestion question) {
     currentQuestion = question;
     answerer = null;
     answered = false;
+    finished = false;
     scores.clear();
+  }
+
+  public synchronized void nextQuestion(QuizQuestion question) {
+    currentQuestion = question;
+    answerer = null;
+    answered = false;
   }
 
   public synchronized boolean isStarted() {
@@ -42,7 +52,7 @@ public class QuizAnswerService {
   }
 
   public synchronized boolean canAttempt(String username) {
-    return isStarted() && !answered && (answerer == null || isAnswerer(username));
+    return isStarted() && !answered && !finished && (answerer == null || isAnswerer(username));
   }
 
   public synchronized boolean hasAnswerer() {
@@ -51,6 +61,14 @@ public class QuizAnswerService {
 
   public synchronized int getScore(String username) {
     return scores.getOrDefault(username, 0);
+  }
+
+  public synchronized boolean isFinished() {
+    return finished;
+  }
+
+  public synchronized Map<String, Integer> getScores() {
+    return Map.copyOf(scores);
   }
 
   public synchronized AnswerResult answer(String username, int selectedOption) {
@@ -65,6 +83,11 @@ public class QuizAnswerService {
     int score = getScore(username) + (correct ? 10 : -10);
     scores.put(username, score);
     answered = true;
+
+    if (score >= TARGET_SCORE) {
+      finished = true;
+    }
+
     return new AnswerResult(true, correct, score);
   }
 
