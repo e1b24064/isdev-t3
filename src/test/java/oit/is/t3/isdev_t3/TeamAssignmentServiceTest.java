@@ -13,17 +13,28 @@ import oit.is.t3.isdev_t3.service.TeamAssignmentService;
 class TeamAssignmentServiceTest {
 
   @Test
-  void fourParticipantsFormOneTeam() {
+  void fourParticipantsFormTwoTeamsWithTwoMembersEach() {
     var service = new TeamAssignmentService();
     var result = service.assign(List.of("a", "b", "c", "d"), Map.of());
-    assertEquals(1, result.size());
-    assertEquals(4, result.get(1).size());
+    assertEquals(2, result.size());
+    assertTrue(result.values().stream().allMatch(team -> team.size() == 2));
+  }
+
+  @Test
+  void oddParticipantsAreDistributedAcrossTeams() {
+    var service = new TeamAssignmentService();
+    var result = service.assign(List.of("a", "b", "c", "d", "e"), Map.of());
+    assertEquals(2, result.size());
+    assertEquals(3, result.get(1).size() + result.get(2).size() > 4
+        ? Math.max(result.get(1).size(), result.get(2).size())
+        : 0);
+    assertTrue(Math.abs(result.get(1).size() - result.get(2).size()) <= 1);
   }
 
   @Test
   void eachTeamHasAtMostFourMembers() {
     var service = new TeamAssignmentService();
-    var result = service.assign(List.of("a", "b", "c", "d", "e"), Map.of());
+    var result = service.assign(List.of("a", "b", "c", "d", "e", "f", "g", "h", "i"), Map.of());
     assertTrue(result.values().stream().allMatch(team -> team.size() <= 4));
   }
 

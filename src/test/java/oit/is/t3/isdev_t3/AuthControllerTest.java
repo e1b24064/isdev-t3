@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -69,5 +70,16 @@ class AuthControllerTest {
         .andExpect(view().name("login"))
         .andExpect(content().string(org.hamcrest.Matchers.containsString("ユーザー名またはパスワードが正しくありません。")))
         .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("タイトル画面"))));
+  }
+
+  @Test
+  void additionalParticipantsCanLogin() throws Exception {
+    for (String username : List.of("participant3", "participant4")) {
+      mockMvc.perform(post("/login")
+          .param("username", username)
+          .param("password", "p@ss"))
+          .andExpect(status().is3xxRedirection())
+          .andExpect(redirectedUrl("/title"));
+    }
   }
 }

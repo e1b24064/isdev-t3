@@ -1,0 +1,194 @@
+package oit.is.t3.isdev_t3.controller;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import oit.is.t3.isdev_t3.mapper.QuizQuestionMapper;
+import oit.is.t3.isdev_t3.mapper.TeamMapper;
+import oit.is.t3.isdev_t3.model.QuizQuestion;
+import oit.is.t3.isdev_t3.service.TeamQuizService;
+
+@Controller
+public class TeamQuizController {
+
+  private final TeamMapper teamMapper;
+  private final QuizQuestionMapper quizQuestionMapper;
+  private final TeamQuizService teamQuizService;
+
+  public TeamQuizController(TeamMapper teamMapper, QuizQuestionMapper quizQuestionMapper,
+      TeamQuizService teamQuizService) {
+    this.teamMapper = teamMapper;
+    this.quizQuestionMapper = quizQuestionMapper;
+    this.teamQuizService = teamQuizService;
+  }
+
+  @PostMapping("/quiz/team/{roomId}/start")
+  public String startTeamQuiz(@PathVariable long roomId, HttpSession session) {
+    if (!"ADMIN".equals(session.getAttribute("role"))) {
+      return "redirect:/login";
+    }
+
+    Map<Integer, List<String>> teams = new TreeMap<>();
+    for (TeamMapper.TeamMemberRow row : teamMapper.selectMembersByRoom(roomId)) {
+      teams.computeIfAbsent(row.teamNumber(), key -> new ArrayList<>()).add(row.username());
+    }
+    List<QuizQuestion> questions = quizQuestionMapper.findAll();
+    if (!teams.isEmpty() && !questions.isEmpty()) {
+      teamQuizService.startRoom(roomId, teams, questions.get(0));
+    }
+    return "redirect:/quiz/team/" + roomId;
+  }
+
+  @GetMapping("/quiz/team/{roomId}")
+  public String teamQuizPage(@PathVariable long roomId, HttpSession session, Model model) {
+    String role = (String) session.getAttribute("role");
+    String username = (String) session.getAttribute("username");
+    if (role == null || username == null) {
+      return "redirect:/login";
+    }
+
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    model.addAttribute("roomId", roomId);
+    model.addAttribute("quizStarted", teamQuizService.isStarted(roomId));
+    model.addAttribute("question", teamQuizService.getCurrentQuestion(roomId));
+    model.addAttribute("isAdmin", "ADMIN".equals(role));
+    model.addAttribute("username", username);
+    model.addAttribute("teamQuiz", true);
+
+    if (teamNumber != null) {
+      model.addAttribute("teamNumber", teamNumber);
+      model.addAttribute("teamScore", teamQuizService.getTeamScore(roomId, teamNumber));
+      model.addAttribute("chatMessages", teamQuizService.getChatMessages(roomId, teamNumber));
+      model.addAttribute("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, username));
+      model.addAttribute("nextRespondent", teamQuizService.getNextRespondent(roomId, teamNumber));
+    }
+    model.addAttribute("teamStates", teamQuizService.getTeamStates(roomId));
+    return "quiz";
+  }
+
+  @GetMapping("/quiz/team/{roomId}/status")
+  @ResponseBody
+  public ResponseEntity<Boolean> teamQuizStatus(@PathVariable long roomId, HttpSession session) {
+    if (session.getAttribute("role") == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    return ResponseEntity.ok(teamQuizService.isStarted(roomId));
+  }
+
+  @PostMapping("/quiz/team/{roomId}/chat")
+  public String sendChat(@PathVariable long roomId, @RequestParam String message,
+      HttpSession session) {
+    String role = (String) session.getAttribute("role");
+    String username = (String) session.getAttribute("username");
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    if (!"PARTICIPANT".equals(role) || teamNumber == null) {
+      return "redirect:/login";
+    }
+    teamQuizService.addChatMessage(roomId, teamNumber, username, message);
+    return "redirect:/quiz/team/" + roomId;
+  }
+
+  @GetMapping("/quiz/team/{roomId}/chat")
+  @ResponseBody
+  public ResponseEntity<List<TeamQuizService.ChatMessage>> getChatMessages(
+      @PathVariable long roomId, HttpSession session) {
+    String role = (String) session.getAttribute("role");
+    String username = (String) session.getAttribute("username");
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    if (role == null || username == null || teamNumber == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+    return ResponseEntity.ok(teamQuizService.getChatMessages(roomId, teamNumber));
+  }
+
+  @PostMapping("/quiz/team/{roomId}/claim")
+  public String claimAnswer(@PathVariable long roomId, HttpSession session) {
+    String username = (String) session.getAttribute("username");
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    if (teamNumber != null) {
+      teamQuizService.claimAnswer(roomId, teamNumber, username);
+    }
+    return "redirect:/quiz/team/" + roomId;
+  }
+
+  @PostMapping("/quiz/team/{roomId}/answer")
+  public String answer(@PathVariable long roomId, @RequestParam int option,
+      HttpSession session) {
+    String username = (String) session.getAttribute("username");
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    if (teamNumber != null) {
+      teamQuizService.answer(roomId, teamNumber, username, option);
+    }
+    return "redirect:/quiz/team/" + roomId;
+  }
+
+  @PostMapping("/quiz/team/{roomId}/next")
+  public String nextQuestion(@PathVariable long roomId, HttpSession session) {
+    if (!"ADMIN".equals(session.getAttribute("role"))) {
+      return "redirect:/login";
+    }
+    List<QuizQuestion> questions = quizQuestionMapper.findAll();
+    if (questions.isEmpty()) {
+      return "redirect:/quiz/team/" + roomId;
+    }
+    QuizQuestion current = teamQuizService.getCurrentQuestion(roomId);
+    int currentIndex = 0;
+    if (current != null) {
+      for (int i = 0; i < questions.size(); i++) {
+        if (questions.get(i).getId() == current.getId()) {
+          currentIndex = i;
+          break;
+        }
+      }
+    }
+    int nextIndex = (currentIndex + 1) % questions.size();
+    teamQuizService.nextQuestion(roomId, questions.get(nextIndex));
+    return "redirect:/quiz/team/" + roomId;
+  }
+
+  @GetMapping("/quiz/team/{roomId}/state")
+  @ResponseBody
+  public ResponseEntity<Map<String, Object>> teamQuizState(
+      @PathVariable long roomId, HttpSession session) {
+    String username = (String) session.getAttribute("username");
+    String role = (String) session.getAttribute("role");
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    if (role == null || username == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    }
+
+    QuizQuestion question = teamQuizService.getCurrentQuestion(roomId);
+    Map<String, Object> state = new TreeMap<>();
+    if ("ADMIN".equals(role)) {
+      state.put("teamStates", teamQuizService.getTeamStates(roomId));
+    } else if (teamNumber == null) {
+      return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    } else {
+      state.put("teamNumber", teamNumber);
+      state.put("teamScore", teamQuizService.getTeamScore(roomId, teamNumber));
+      state.put("nextRespondent", teamQuizService.getNextRespondent(roomId, teamNumber));
+      state.put("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, username));
+      state.put("canClaimAnswer", teamQuizService.canClaimAnswer(roomId, teamNumber, username));
+    }
+    state.put("answeringTeamNumber", teamQuizService.getAnsweringTeamNumber(roomId));
+    if (question != null) {
+      state.put("questionText", question.getQuestionText());
+      state.put("optionA", question.getOptionA());
+      state.put("optionB", question.getOptionB());
+      state.put("optionC", question.getOptionC());
+      state.put("optionD", question.getOptionD());
+    }
+    return ResponseEntity.ok(state);
+  }
+}

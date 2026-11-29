@@ -16,7 +16,7 @@
     <p th:if="${joinError != null}" th:text="${joinError}"></p>
 
     <h2>参加者</h2>
-    <ul id="participant-list" th:attr="data-room-id=${room.id}">
+    <ul id="participant-list" th:attr="data-room-id=${room.id}" th:attrappend="data-mode=${room.mode}">
       <li th:each="participant : ${room.participants}" th:text="${participant}">参加者</li>
     </ul>
 
@@ -36,18 +36,23 @@
       </form>
     </div>
 
-    <div th:if="${!teams.isEmpty()}">
+    <div id="team-results" th:attr="hidden=${teams.isEmpty()}">
       <h2>チーム編成結果</h2>
-      <div th:each="entry : ${teams}">
-        <h3 th:text="'チーム ' + ${entry.key}"></h3>
-        <ul>
-          <li th:each="member : ${entry.value}" th:text="${member}"></li>
-        </ul>
+      <div id="team-list">
+        <div th:each="entry : ${teams}">
+          <h3 th:text="${'チーム ' + entry.key}">チーム</h3>
+          <ul>
+            <li th:each="member : ${entry.value}" th:text="${member}"></li>
+          </ul>
+        </div>
       </div>
     </div>
 
     <div th:if="${isAdmin}">
-      <form th:action="@{/quiz/start}" method="post">
+      <form th:if="${room.mode == 'TEAM'}" th:action="@{/quiz/team/{roomId}/start(roomId=${room.id})}" method="post">
+        <button type="submit">ゲーム開始</button>
+      </form>
+      <form th:if="${room.mode == 'INDIVIDUAL'}" action="/quiz/start" method="post">
         <button type="submit">ゲーム開始</button>
       </form>
     </div>
@@ -59,14 +64,12 @@
   <script>
     const participantList = document.getElementById("participant-list");
     const roomId = participantList.dataset.roomId;
+    const roomMode = participantList.dataset.mode;
 
     async function refreshParticipants() {
       try {
         const response = await fetch(`/rooms/${roomId}/participants`);
-        if (!response.ok) {
-          return;
-        }
-
+        if (!response.ok) return;
         const participants = await response.json();
         participantList.replaceChildren(...participants.map((username) => {
           const item = document.createElement("li");
@@ -80,18 +83,50 @@
 
     async function checkQuizStarted() {
       try {
-        const response = await fetch("/quiz/status");
+        const statusUrl = roomMode === "TEAM"
+          ? `/quiz/team/${roomId}/status`
+          : "/quiz/status";
+        const response = await fetch(statusUrl);
         if (response.ok && await response.json()) {
-          window.location.href = "/quiz";
+          window.location.href = roomMode === "TEAM" ? `/quiz/team/${roomId}` : "/quiz";
         }
       } catch (error) {
         console.error("クイズ開始状態の確認に失敗しました。", error);
       }
     }
 
+    async function refreshTeams() {
+      try {
+        const response = await fetch(`/rooms/${roomId}/teams`);
+        if (!response.ok) return;
+        const teams = await response.json();
+        const teamResults = document.getElementById("team-results");
+        const teamList = document.getElementById("team-list");
+
+        teamResults.hidden = Object.keys(teams).length === 0;
+        teamList.replaceChildren(...Object.entries(teams).map(([teamNumber, members]) => {
+          const team = document.createElement("div");
+          const heading = document.createElement("h3");
+          heading.textContent = `チーム ${teamNumber}`;
+          const list = document.createElement("ul");
+          members.forEach((member) => {
+            const item = document.createElement("li");
+            item.textContent = member;
+            list.appendChild(item);
+          });
+          team.append(heading, list);
+          return team;
+        }));
+      } catch (error) {
+        console.error("チーム編成結果の更新に失敗しました。", error);
+      }
+    }
+
     refreshParticipants();
+    refreshTeams();
     checkQuizStarted();
     window.setInterval(refreshParticipants, 3000);
+    window.setInterval(refreshTeams, 3000);
     window.setInterval(checkQuizStarted, 3000);
   </script>
 </body>
