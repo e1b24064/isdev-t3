@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+  <meta charset="UTF-8">
+  <title>結果画面</title>
+</head>
+
+<body>
+  <main>
+    <h1>結果画面</h1>
+    <p th:text="${mode == 'INDIVIDUAL'} ? '個人戦の結果' : 'チーム戦の結果'"></p>
+    <ol>
+      <li th:each="entry : ${ranking}">
+        <span th:text="${entry.name}"></span>:
+        <span th:text="${entry.score}"></span>点
+      </li>
+    </ol>
+  </main>
+</body>
+
+</html>
+git
