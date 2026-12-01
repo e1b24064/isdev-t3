@@ -1,8 +1,8 @@
 package oit.is.t3.isdev_t3.controller;
 
-import oit.is.t3.isdev_t3.mapper.UserMapper;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,12 +12,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 public class AuthController {
 
-  private final UserMapper userMapper;
-  private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-
-  public AuthController(UserMapper userMapper) {
-    this.userMapper = userMapper;
-  }
+  private final ConcurrentHashMap<String, AtomicInteger> displayNumberByUsername = new ConcurrentHashMap<>();
 
   @GetMapping("/login")
   public String loginPage(HttpSession session, Model model) {
@@ -29,17 +24,15 @@ public class AuthController {
   }
 
   @PostMapping("/login")
-  public String login(@RequestParam String username, @RequestParam String password,
-      HttpSession session, Model model) {
-    UserMapper.User user = userMapper.findByUsername(username);
-    String encodedPassword = user == null ? null : user.password().replaceFirst("^\\{bcrypt\\}", "");
-    if (user == null || !passwordEncoder.matches(password, encodedPassword)) {
-      model.addAttribute("error", "ユーザー名またはパスワードが正しくありません。");
-      return "login";
-    }
+  public String login(@RequestParam String username, HttpSession session) {
+    int displayNumber = displayNumberByUsername
+        .computeIfAbsent(username, key -> new AtomicInteger())
+        .incrementAndGet();
 
-    session.setAttribute("username", user.username());
-    session.setAttribute("role", user.role());
+    session.setAttribute("username", username);
+    session.setAttribute("role", "admin".equals(username) ? "ADMIN" : "PARTICIPANT");
+    session.setAttribute("internalId", session.getId());
+    session.setAttribute("displayName", username + " (" + displayNumber + ")");
     return "redirect:/title";
   }
 }
