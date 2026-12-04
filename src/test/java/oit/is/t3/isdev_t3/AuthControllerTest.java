@@ -81,7 +81,7 @@ class AuthControllerTest {
   }
 
   @Test
-  void sameUsernameLoginsReceiveDifferentInternalIdsAndDisplayNames() throws Exception {
+  void sameUsernameLoginsDisplayDifferentNumberedNamesOnTitlePage() throws Exception {
     MockHttpSession firstSession = login("duplicate");
     MockHttpSession secondSession = login("duplicate");
 
@@ -89,6 +89,13 @@ class AuthControllerTest {
     assertNotNull(secondSession.getAttribute("internalId"));
     assertNotEquals(firstSession.getAttribute("internalId"), secondSession.getAttribute("internalId"));
     assertNotEquals(firstSession.getAttribute("displayName"), secondSession.getAttribute("displayName"));
+
+    mockMvc.perform(get("/title").session(firstSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString((String) firstSession.getAttribute("displayName"))));
+    mockMvc.perform(get("/title").session(secondSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString((String) secondSession.getAttribute("displayName"))));
   }
 
   @Test

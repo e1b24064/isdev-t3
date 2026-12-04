@@ -45,6 +45,7 @@ public class RoomController {
 
     model.addAttribute("role", role);
     model.addAttribute("username", username);
+    model.addAttribute("displayName", session.getAttribute("displayName"));
     return "title";
   }
 
