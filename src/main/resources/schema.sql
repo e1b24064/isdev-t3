@@ -1,8 +1,3 @@
-CREATE TABLE users (
-    username VARCHAR(50) PRIMARY KEY,
-    password VARCHAR(100) NOT NULL,
-    role VARCHAR(20) NOT NULL
-);
 CREATE TABLE teams (
     room_id BIGINT NOT NULL,
     team_number INT NOT NULL,

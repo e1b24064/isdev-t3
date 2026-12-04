@@ -1,5 +1,6 @@
 package oit.is.t3.isdev_t3;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -19,8 +21,25 @@ class IsdevT3ApplicationTests {
   @Autowired
   private MockMvc mockMvc;
 
+  @Autowired
+  private JdbcTemplate jdbcTemplate;
+
   @Test
   void contextLoads() {
+  }
+
+  @Test
+  void initializationRemovesPasswordUsersAndKeepsThreeQuizQuestions() {
+    Integer usersTableCount = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES "
+            + "WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = 'USERS'",
+        Integer.class);
+    Integer quizQuestionCount = jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM quiz_questions",
+        Integer.class);
+
+    assertEquals(0, usersTableCount);
+    assertEquals(3, quizQuestionCount);
   }
 
   @Test
