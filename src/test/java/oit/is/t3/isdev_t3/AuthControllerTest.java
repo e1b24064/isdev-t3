@@ -2,6 +2,9 @@ package oit.is.t3.isdev_t3;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -28,14 +31,15 @@ class AuthControllerTest {
   @Test
   void adminCanLoginAndSeeRoomCreationControls() throws Exception {
     MvcResult loginResult = mockMvc.perform(post("/login")
-        .param("username", "admin")
-        .param("password", "p@ss"))
+        .param("username", "admin"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/title"))
         .andReturn();
 
-    mockMvc.perform(get("/title")
-        .session((MockHttpSession) loginResult.getRequest().getSession(false)))
+    MockHttpSession adminSession = (MockHttpSession) loginResult.getRequest().getSession(false);
+    assertEquals("ADMIN", adminSession.getAttribute("role"));
+
+    mockMvc.perform(get("/title").session(adminSession))
         .andExpect(status().isOk())
         .andExpect(view().name("title"))
         .andExpect(content().string(containsString("部屋を作成")))
@@ -46,14 +50,15 @@ class AuthControllerTest {
   @Test
   void participantCanLoginAndSeeRoomJoinControlsWithoutAdminControls() throws Exception {
     MvcResult loginResult = mockMvc.perform(post("/login")
-        .param("username", "participant")
-        .param("password", "p@ss"))
+        .param("username", "participant"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/title"))
         .andReturn();
 
-    mockMvc.perform(get("/title")
-        .session((MockHttpSession) loginResult.getRequest().getSession(false)))
+    MockHttpSession participantSession = (MockHttpSession) loginResult.getRequest().getSession(false);
+    assertEquals("PARTICIPANT", participantSession.getAttribute("role"));
+
+    mockMvc.perform(get("/title").session(participantSession))
         .andExpect(status().isOk())
         .andExpect(view().name("title"))
         .andExpect(content().string(containsString("部屋に参加")))
@@ -62,24 +67,51 @@ class AuthControllerTest {
   }
 
   @Test
-  void invalidCredentialsStayOnLoginPageWithError() throws Exception {
-    mockMvc.perform(post("/login")
-        .param("username", "admin")
-        .param("password", "wrong"))
+  void loginPageDoesNotAskForPassword() throws Exception {
+    mockMvc.perform(get("/login"))
         .andExpect(status().isOk())
         .andExpect(view().name("login"))
-        .andExpect(content().string(org.hamcrest.Matchers.containsString("ユーザー名またはパスワードが正しくありません。")))
-        .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("タイトル画面"))));
+        .andExpect(content().string(not(containsString("id=\"password\""))));
   }
 
   @Test
-  void additionalParticipantsCanLogin() throws Exception {
+  void adminUsernameIsMatchedCaseSensitively() throws Exception {
+    MockHttpSession session = login("Admin");
+    assertEquals("PARTICIPANT", session.getAttribute("role"));
+  }
+
+  @Test
+  void sameUsernameLoginsDisplayDifferentNumberedNamesOnTitlePage() throws Exception {
+    MockHttpSession firstSession = login("duplicate");
+    MockHttpSession secondSession = login("duplicate");
+
+    assertNotNull(firstSession.getAttribute("internalId"));
+    assertNotNull(secondSession.getAttribute("internalId"));
+    assertNotEquals(firstSession.getAttribute("internalId"), secondSession.getAttribute("internalId"));
+    assertNotEquals(firstSession.getAttribute("displayName"), secondSession.getAttribute("displayName"));
+
+    mockMvc.perform(get("/title").session(firstSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString((String) firstSession.getAttribute("displayName"))));
+    mockMvc.perform(get("/title").session(secondSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString((String) secondSession.getAttribute("displayName"))));
+  }
+
+  @Test
+  void additionalParticipantsCanLoginWithoutPasswords() throws Exception {
     for (String username : List.of("participant3", "participant4")) {
-      mockMvc.perform(post("/login")
-          .param("username", username)
-          .param("password", "p@ss"))
+      mockMvc.perform(post("/login").param("username", username))
           .andExpect(status().is3xxRedirection())
           .andExpect(redirectedUrl("/title"));
     }
+  }
+
+  private MockHttpSession login(String username) throws Exception {
+    MvcResult loginResult = mockMvc.perform(post("/login").param("username", username))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/title"))
+        .andReturn();
+    return (MockHttpSession) loginResult.getRequest().getSession(false);
   }
 }

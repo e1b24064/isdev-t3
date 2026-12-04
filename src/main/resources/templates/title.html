@@ -9,7 +9,7 @@
 <body>
   <main>
     <h1>タイトル画面</h1>
-    <p>ログイン中: <span th:text="${username}">ユーザー名</span></p>
+    <p>ログイン中: <span th:text="${displayName}">表示名</span></p>
 
     <div th:if="${role == 'ADMIN'}">
       <details>
