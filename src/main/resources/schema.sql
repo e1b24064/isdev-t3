@@ -7,15 +7,17 @@ CREATE TABLE teams (
 CREATE TABLE team_members (
     room_id BIGINT NOT NULL,
     team_number INT NOT NULL,
+    participant_id VARCHAR(100) NOT NULL,
     username VARCHAR(50) NOT NULL,
-    PRIMARY KEY (room_id, team_number, username)
+    PRIMARY KEY (room_id, participant_id)
 );
 
 CREATE TABLE team_preferences (
     room_id BIGINT NOT NULL,
+    participant_id VARCHAR(100) NOT NULL,
     username VARCHAR(50) NOT NULL,
-    preferred_username VARCHAR(50) NOT NULL,
-    PRIMARY KEY (room_id, username)
+    preferred_participant_id VARCHAR(100) NOT NULL,
+    PRIMARY KEY (room_id, participant_id)
 );
 
 CREATE TABLE quiz_questions (

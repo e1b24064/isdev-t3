@@ -1,6 +1,8 @@
 package oit.is.t3.isdev_t3.controller;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -154,8 +156,18 @@ public class RoomController {
     if (!"PARTICIPANT".equals(role) || username == null) {
       return "redirect:/login";
     }
-    teamMapper.deletePreference(roomId, username);
-    teamMapper.insertPreference(roomId, username, preferredUsername);
+    Room room = rooms.get(roomId);
+    if (room == null) {
+      return "redirect:/title";
+    }
+    String participantId = session.getId();
+    String preferredParticipantId = room.findSessionIdByUsername(preferredUsername);
+    if (preferredParticipantId == null) {
+      return "redirect:/rooms/" + roomId;
+    }
+
+    teamMapper.deletePreference(roomId, participantId);
+    teamMapper.insertPreference(roomId, participantId, username, preferredParticipantId);
     return "redirect:/rooms/" + roomId;
   }
 
@@ -168,19 +180,40 @@ public class RoomController {
     }
 
     List<String> participants = room.getParticipants();
-    Map<String, String> preferences = new HashMap<>();
+
+    Map<String, String> participantIdToUsername = room.getParticipantsBySessionId();
+    Map<String, String> preferredParticipantIdByParticipantId = new HashMap<>();
     for (TeamMapper.PreferenceRow row : teamMapper.selectPreferencesByRoom(roomId)) {
-      preferences.put(row.username(), row.preferredUsername());
+      preferredParticipantIdByParticipantId.put(row.participantId(), row.preferredParticipantId());
+    }
+    // 希望はusername同士の比較で機能するため、参加者の内部IDからusernameへ変換する
+    Map<String, String> preferences = new HashMap<>();
+    for (Map.Entry<String, String> entry : preferredParticipantIdByParticipantId.entrySet()) {
+      String fromUsername = participantIdToUsername.get(entry.getKey());
+      String toUsername = participantIdToUsername.get(entry.getValue());
+      if (fromUsername != null && toUsername != null) {
+        preferences.put(fromUsername, toUsername);
+      }
     }
 
     Map<Integer, List<String>> teams = teamAssignmentService.assign(participants, preferences);
+
+    // 同じusernameの参加者が複数いても、内部ID(セッションID)ごとに区別してteam_membersへ保存する
+    Map<String, Deque<String>> sessionIdsByUsername = new HashMap<>();
+    for (Map.Entry<String, String> entry : participantIdToUsername.entrySet()) {
+      sessionIdsByUsername.computeIfAbsent(entry.getValue(), k -> new ArrayDeque<>()).add(entry.getKey());
+    }
 
     teamMapper.deleteMembersByRoom(roomId);
     teamMapper.deleteTeamsByRoom(roomId);
     for (Map.Entry<Integer, List<String>> entry : teams.entrySet()) {
       teamMapper.insertTeam(roomId, entry.getKey());
       for (String member : entry.getValue()) {
-        teamMapper.insertMember(roomId, entry.getKey(), member);
+        Deque<String> sessionIds = sessionIdsByUsername.get(member);
+        String memberParticipantId = sessionIds != null && !sessionIds.isEmpty()
+            ? sessionIds.poll()
+            : member;
+        teamMapper.insertMember(roomId, entry.getKey(), memberParticipantId, member);
       }
     }
     return "redirect:/rooms/" + roomId;
@@ -247,6 +280,19 @@ public class RoomController {
 
     void removeParticipant(String sessionId) {
       participants.remove(sessionId);
+    }
+
+    Map<String, String> getParticipantsBySessionId() {
+      return new java.util.LinkedHashMap<>(participants);
+    }
+
+    String findSessionIdByUsername(String username) {
+      for (Map.Entry<String, String> entry : participants.entrySet()) {
+        if (entry.getValue().equals(username)) {
+          return entry.getKey();
+        }
+      }
+      return null;
     }
   }
 }

@@ -10,15 +10,17 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface TeamMapper {
 
-  @Delete("DELETE FROM team_preferences WHERE room_id = #{roomId} AND username = #{username}")
-  void deletePreference(@Param("roomId") long roomId, @Param("username") String username);
+  @Delete("DELETE FROM team_preferences WHERE room_id = #{roomId} AND participant_id = #{participantId}")
+  void deletePreference(@Param("roomId") long roomId, @Param("participantId") String participantId);
 
-  @Insert("INSERT INTO team_preferences (room_id, username, preferred_username) "
-      + "VALUES (#{roomId}, #{username}, #{preferredUsername})")
-  void insertPreference(@Param("roomId") long roomId, @Param("username") String username,
-      @Param("preferredUsername") String preferredUsername);
+  @Insert("INSERT INTO team_preferences (room_id, participant_id, username, preferred_participant_id) "
+      + "VALUES (#{roomId}, #{participantId}, #{username}, #{preferredParticipantId})")
+  void insertPreference(@Param("roomId") long roomId, @Param("participantId") String participantId,
+      @Param("username") String username,
+      @Param("preferredParticipantId") String preferredParticipantId);
 
-  @Select("SELECT username, preferred_username AS preferredUsername "
+  @Select("SELECT participant_id AS participantId, username, "
+      + "preferred_participant_id AS preferredParticipantId "
       + "FROM team_preferences WHERE room_id = #{roomId}")
   List<PreferenceRow> selectPreferencesByRoom(long roomId);
 
@@ -31,18 +33,18 @@ public interface TeamMapper {
   @Insert("INSERT INTO teams (room_id, team_number) VALUES (#{roomId}, #{teamNumber})")
   void insertTeam(@Param("roomId") long roomId, @Param("teamNumber") int teamNumber);
 
-  @Insert("INSERT INTO team_members (room_id, team_number, username) "
-      + "VALUES (#{roomId}, #{teamNumber}, #{username})")
+  @Insert("INSERT INTO team_members (room_id, team_number, participant_id, username) "
+      + "VALUES (#{roomId}, #{teamNumber}, #{participantId}, #{username})")
   void insertMember(@Param("roomId") long roomId, @Param("teamNumber") int teamNumber,
-      @Param("username") String username);
+      @Param("participantId") String participantId, @Param("username") String username);
 
-  @Select("SELECT team_number AS teamNumber, username "
+  @Select("SELECT team_number AS teamNumber, participant_id AS participantId, username "
       + "FROM team_members WHERE room_id = #{roomId} ORDER BY team_number")
   List<TeamMemberRow> selectMembersByRoom(long roomId);
 
-  record PreferenceRow(String username, String preferredUsername) {
+  record PreferenceRow(String participantId, String username, String preferredParticipantId) {
   }
 
-  record TeamMemberRow(int teamNumber, String username) {
+  record TeamMemberRow(int teamNumber, String participantId, String username) {
   }
 }
