@@ -48,6 +48,17 @@ class TeamAssignmentServiceTest {
   }
 
   @Test
+  void participantsWithSameUsernameRemainSeparateWhenIdentifiedBySessionId() {
+    var service = new TeamAssignmentService();
+    var result = service.assign(List.of("session-a", "session-b", "session-c"), Map.of());
+    List<String> assignedParticipants = result.values().stream().flatMap(List::stream).toList();
+
+    assertEquals(3, assignedParticipants.size());
+    assertEquals(1, assignedParticipants.stream().filter("session-a"::equals).count());
+    assertEquals(1, assignedParticipants.stream().filter("session-b"::equals).count());
+  }
+
+  @Test
   void throwsWhenMoreThanFortyParticipants() {
     var service = new TeamAssignmentService();
     List<String> many = new ArrayList<>();

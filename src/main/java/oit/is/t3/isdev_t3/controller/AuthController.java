@@ -1,7 +1,5 @@
 package oit.is.t3.isdev_t3.controller;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -11,8 +9,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class AuthController {
-
-  private final ConcurrentHashMap<String, AtomicInteger> displayNumberByUsername = new ConcurrentHashMap<>();
 
   @GetMapping("/login")
   public String loginPage(HttpSession session, Model model) {
@@ -25,14 +21,10 @@ public class AuthController {
 
   @PostMapping("/login")
   public String login(@RequestParam String username, HttpSession session) {
-    int displayNumber = displayNumberByUsername
-        .computeIfAbsent(username, key -> new AtomicInteger())
-        .incrementAndGet();
-
     session.setAttribute("username", username);
     session.setAttribute("role", "admin".equals(username) ? "ADMIN" : "PARTICIPANT");
     session.setAttribute("internalId", session.getId());
-    session.setAttribute("displayName", username + " (" + displayNumber + ")");
+    session.setAttribute("displayName", username);
     return "redirect:/title";
   }
 }
