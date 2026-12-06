@@ -47,4 +47,27 @@ class QuizQuestionMapperTest {
       assertThat(question.getCorrectOption()).isBetween(1, 4);
     });
   }
+
+  @Test
+  void 追加した問題を含めて合計103件取得できる() {
+    List<QuizQuestion> questions = quizQuestionMapper.findAll();
+
+    assertThat(questions).hasSize(103);
+
+    assertThat(questions).allSatisfy(question -> {
+      assertThat(question.getId()).isPositive();
+      assertThat(question.getQuestionText()).isNotBlank();
+      assertThat(question.getOptionA()).isNotBlank();
+      assertThat(question.getOptionB()).isNotBlank();
+      assertThat(question.getOptionC()).isNotBlank();
+      assertThat(question.getOptionD()).isNotBlank();
+      assertThat(question.getCorrectOption()).isBetween(1, 4);
+    });
+
+    long distinctQuestionTexts = questions.stream()
+        .map(QuizQuestion::getQuestionText)
+        .distinct()
+        .count();
+    assertThat(distinctQuestionTexts).isEqualTo(103);
+  }
 }

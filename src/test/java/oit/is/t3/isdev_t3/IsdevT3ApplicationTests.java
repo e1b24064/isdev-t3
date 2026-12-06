@@ -29,7 +29,7 @@ class IsdevT3ApplicationTests {
   }
 
   @Test
-  void initializationRemovesPasswordUsersAndKeepsThreeQuizQuestions() {
+  void initializationRemovesPasswordUsersAndLoadsAllQuizQuestions() {
     Integer usersTableCount = jdbcTemplate.queryForObject(
         "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES "
             + "WHERE TABLE_SCHEMA = 'PUBLIC' AND TABLE_NAME = 'USERS'",
@@ -39,7 +39,7 @@ class IsdevT3ApplicationTests {
         Integer.class);
 
     assertEquals(0, usersTableCount);
-    assertEquals(3, quizQuestionCount);
+    assertEquals(103, quizQuestionCount);
   }
 
   @Test
