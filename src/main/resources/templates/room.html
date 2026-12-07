@@ -16,15 +16,17 @@
     <p th:if="${joinError != null}" th:text="${joinError}"></p>
 
     <h2>参加者</h2>
-    <ul id="participant-list" th:attr="data-room-id=${room.id}" th:attrappend="data-mode=${room.mode}">
-      <li th:each="participant : ${room.participants}" th:text="${participant}">参加者</li>
+    <ul id="participant-list"
+      th:attr="data-room-id=${room.id}, data-mode=${room.mode}, data-participant-id=${participantId}">
+      <li th:each="participant : ${participantDisplayNames}" th:text="${participant.value}">参加者</li>
     </ul>
 
     <div th:if="${role == 'PARTICIPANT'}">
       <h2>同じチームを希望する相手</h2>
       <form th:action="@{/rooms/{roomId}/preference(roomId=${room.id})}" method="post">
-        <select name="preferredUsername" required>
-          <option th:each="p : ${room.participants}" th:if="${p != username}" th:value="${p}" th:text="${p}"></option>
+        <select name="preferredParticipantId" required>
+          <option th:each="participant : ${participantDisplayNames}" th:if="${participant.key != participantId}"
+            th:value="${participant.key}" th:text="${participant.value}"></option>
         </select>
         <button type="submit">希望を送信</button>
       </form>
@@ -65,17 +67,33 @@
     const participantList = document.getElementById("participant-list");
     const roomId = participantList.dataset.roomId;
     const roomMode = participantList.dataset.mode;
+    const currentParticipantId = participantList.dataset.participantId;
+    const preferredParticipantSelect = document.querySelector('select[name="preferredParticipantId"]');
 
     async function refreshParticipants() {
       try {
         const response = await fetch(`/rooms/${roomId}/participants`);
         if (!response.ok) return;
         const participants = await response.json();
-        participantList.replaceChildren(...participants.map((username) => {
+        participantList.replaceChildren(...participants.map((participant) => {
           const item = document.createElement("li");
-          item.textContent = username;
+          item.textContent = participant.displayName;
           return item;
         }));
+        if (preferredParticipantSelect) {
+          const selectedParticipantId = preferredParticipantSelect.value;
+          preferredParticipantSelect.replaceChildren(...participants
+            .filter((participant) => participant.participantId !== currentParticipantId)
+            .map((participant) => {
+              const option = document.createElement("option");
+              option.value = participant.participantId;
+              option.textContent = participant.displayName;
+              return option;
+            }));
+          if ([...preferredParticipantSelect.options].some((option) => option.value === selectedParticipantId)) {
+            preferredParticipantSelect.value = selectedParticipantId;
+          }
+        }
       } catch (error) {
         console.error("参加者一覧の更新に失敗しました。", error);
       }

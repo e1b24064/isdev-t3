@@ -1,9 +1,8 @@
 package oit.is.t3.isdev_t3.controller;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -82,13 +81,11 @@ public class RoomController {
     model.addAttribute("room", room);
     model.addAttribute("role", role);
     model.addAttribute("username", username);
+    model.addAttribute("participantId", session.getId());
+    model.addAttribute("participantDisplayNames", room.getParticipantDisplayNamesBySessionId());
     model.addAttribute("isAdmin", "ADMIN".equals(role) && room.isOwnedBy(session.getId()));
 
-    Map<Integer, List<String>> teams = new TreeMap<>();
-    for (TeamMapper.TeamMemberRow row : teamMapper.selectMembersByRoom(roomId)) {
-      teams.computeIfAbsent(row.teamNumber(), k -> new ArrayList<>()).add(row.username());
-    }
-    model.addAttribute("teams", teams);
+    model.addAttribute("teams", displayTeams(roomId, room));
     return "room";
   }
 
@@ -134,7 +131,7 @@ public class RoomController {
   }
 
   @GetMapping("/rooms/{roomId}/participants")
-  public ResponseEntity<List<String>> participants(@PathVariable long roomId, HttpSession session) {
+  public ResponseEntity<List<ParticipantView>> participants(@PathVariable long roomId, HttpSession session) {
     String role = (String) session.getAttribute("role");
     String username = (String) session.getAttribute("username");
     if (role == null || username == null) {
@@ -145,11 +142,14 @@ public class RoomController {
     if (room == null) {
       return ResponseEntity.notFound().build();
     }
-    return ResponseEntity.ok(room.getParticipants());
+    List<ParticipantView> participants = room.getParticipantDisplayNamesBySessionId().entrySet().stream()
+        .map(entry -> new ParticipantView(entry.getKey(), entry.getValue()))
+        .toList();
+    return ResponseEntity.ok(participants);
   }
 
   @PostMapping("/rooms/{roomId}/preference")
-  public String setPreference(@PathVariable long roomId, @RequestParam String preferredUsername,
+  public String setPreference(@PathVariable long roomId, @RequestParam String preferredParticipantId,
       HttpSession session) {
     String role = (String) session.getAttribute("role");
     String username = (String) session.getAttribute("username");
@@ -161,8 +161,8 @@ public class RoomController {
       return "redirect:/title";
     }
     String participantId = session.getId();
-    String preferredParticipantId = room.findSessionIdByUsername(preferredUsername);
-    if (preferredParticipantId == null) {
+    String preferredUsername = room.getParticipantsBySessionId().get(preferredParticipantId);
+    if (preferredUsername == null || participantId.equals(preferredParticipantId)) {
       return "redirect:/rooms/" + roomId;
     }
 
@@ -179,41 +179,24 @@ public class RoomController {
       return "redirect:/login";
     }
 
-    List<String> participants = room.getParticipants();
-
     Map<String, String> participantIdToUsername = room.getParticipantsBySessionId();
-    Map<String, String> preferredParticipantIdByParticipantId = new HashMap<>();
-    for (TeamMapper.PreferenceRow row : teamMapper.selectPreferencesByRoom(roomId)) {
-      preferredParticipantIdByParticipantId.put(row.participantId(), row.preferredParticipantId());
-    }
-    // 希望はusername同士の比較で機能するため、参加者の内部IDからusernameへ変換する
+    List<String> participants = new ArrayList<>(participantIdToUsername.keySet());
     Map<String, String> preferences = new HashMap<>();
-    for (Map.Entry<String, String> entry : preferredParticipantIdByParticipantId.entrySet()) {
-      String fromUsername = participantIdToUsername.get(entry.getKey());
-      String toUsername = participantIdToUsername.get(entry.getValue());
-      if (fromUsername != null && toUsername != null) {
-        preferences.put(fromUsername, toUsername);
+    for (TeamMapper.PreferenceRow row : teamMapper.selectPreferencesByRoom(roomId)) {
+      if (participantIdToUsername.containsKey(row.participantId())
+          && participantIdToUsername.containsKey(row.preferredParticipantId())) {
+        preferences.put(row.participantId(), row.preferredParticipantId());
       }
     }
 
     Map<Integer, List<String>> teams = teamAssignmentService.assign(participants, preferences);
-
-    // 同じusernameの参加者が複数いても、内部ID(セッションID)ごとに区別してteam_membersへ保存する
-    Map<String, Deque<String>> sessionIdsByUsername = new HashMap<>();
-    for (Map.Entry<String, String> entry : participantIdToUsername.entrySet()) {
-      sessionIdsByUsername.computeIfAbsent(entry.getValue(), k -> new ArrayDeque<>()).add(entry.getKey());
-    }
 
     teamMapper.deleteMembersByRoom(roomId);
     teamMapper.deleteTeamsByRoom(roomId);
     for (Map.Entry<Integer, List<String>> entry : teams.entrySet()) {
       teamMapper.insertTeam(roomId, entry.getKey());
       for (String member : entry.getValue()) {
-        Deque<String> sessionIds = sessionIdsByUsername.get(member);
-        String memberParticipantId = sessionIds != null && !sessionIds.isEmpty()
-            ? sessionIds.poll()
-            : member;
-        teamMapper.insertMember(roomId, entry.getKey(), memberParticipantId, member);
+        teamMapper.insertMember(roomId, entry.getKey(), member, participantIdToUsername.get(member));
       }
     }
     return "redirect:/rooms/" + roomId;
@@ -231,11 +214,20 @@ public class RoomController {
       return ResponseEntity.notFound().build();
     }
 
+    return ResponseEntity.ok(displayTeams(roomId, room));
+  }
+
+  private Map<Integer, List<String>> displayTeams(long roomId, Room room) {
     Map<Integer, List<String>> teams = new TreeMap<>();
+    Map<String, String> displayNames = room.getParticipantDisplayNamesBySessionId();
     for (TeamMapper.TeamMemberRow row : teamMapper.selectMembersByRoom(roomId)) {
-      teams.computeIfAbsent(row.teamNumber(), k -> new ArrayList<>()).add(row.username());
+      teams.computeIfAbsent(row.teamNumber(), k -> new ArrayList<>())
+          .add(displayNames.getOrDefault(row.participantId(), row.username()));
     }
-    return ResponseEntity.ok(teams);
+    return teams;
+  }
+
+  public record ParticipantView(String participantId, String displayName) {
   }
 
   public static class Room {
@@ -267,7 +259,34 @@ public class RoomController {
     }
 
     public List<String> getParticipants() {
-      return new ArrayList<>(participants.values());
+      synchronized (participants) {
+        return new ArrayList<>(participants.values());
+      }
+    }
+
+    public Map<String, String> getParticipantDisplayNamesBySessionId() {
+      Map<String, String> participantSnapshot;
+      synchronized (participants) {
+        participantSnapshot = new LinkedHashMap<>(participants);
+      }
+
+      Map<String, Integer> participantCounts = new HashMap<>();
+      for (String participantUsername : participantSnapshot.values()) {
+        participantCounts.merge(participantUsername, 1, Integer::sum);
+      }
+
+      Map<String, Integer> displayNumbers = new HashMap<>();
+      Map<String, String> displayNames = new LinkedHashMap<>();
+      for (Map.Entry<String, String> participant : participantSnapshot.entrySet()) {
+        String participantUsername = participant.getValue();
+        if (participantCounts.get(participantUsername) == 1) {
+          displayNames.put(participant.getKey(), participantUsername);
+        } else {
+          int number = displayNumbers.merge(participantUsername, 1, Integer::sum);
+          displayNames.put(participant.getKey(), participantUsername + " (" + number + ")");
+        }
+      }
+      return displayNames;
     }
 
     boolean isOwnedBy(String sessionId) {
@@ -283,16 +302,10 @@ public class RoomController {
     }
 
     Map<String, String> getParticipantsBySessionId() {
-      return new java.util.LinkedHashMap<>(participants);
+      synchronized (participants) {
+        return new LinkedHashMap<>(participants);
+      }
     }
 
-    String findSessionIdByUsername(String username) {
-      for (Map.Entry<String, String> entry : participants.entrySet()) {
-        if (entry.getValue().equals(username)) {
-          return entry.getKey();
-        }
-      }
-      return null;
-    }
   }
 }

@@ -81,21 +81,32 @@ class AuthControllerTest {
   }
 
   @Test
-  void sameUsernameLoginsDisplayDifferentNumberedNamesOnTitlePage() throws Exception {
+  void titlePageDisplaysUsernameWithoutNumberForDuplicateLogins() throws Exception {
     MockHttpSession firstSession = login("duplicate");
     MockHttpSession secondSession = login("duplicate");
 
     assertNotNull(firstSession.getAttribute("internalId"));
     assertNotNull(secondSession.getAttribute("internalId"));
     assertNotEquals(firstSession.getAttribute("internalId"), secondSession.getAttribute("internalId"));
-    assertNotEquals(firstSession.getAttribute("displayName"), secondSession.getAttribute("displayName"));
+    assertEquals("duplicate", firstSession.getAttribute("displayName"));
+    assertEquals("duplicate", secondSession.getAttribute("displayName"));
 
     mockMvc.perform(get("/title").session(firstSession))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString((String) firstSession.getAttribute("displayName"))));
+        .andExpect(content().string(containsString("ログイン中: <span>duplicate</span>")));
     mockMvc.perform(get("/title").session(secondSession))
         .andExpect(status().isOk())
-        .andExpect(content().string(containsString((String) secondSession.getAttribute("displayName"))));
+        .andExpect(content().string(containsString("ログイン中: <span>duplicate</span>")));
+  }
+
+  @Test
+  void titlePageDisplaysUniqueUsernameWithoutNumber() throws Exception {
+    MockHttpSession session = login("single-player");
+
+    mockMvc.perform(get("/title").session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("ログイン中: <span>single-player</span>")))
+        .andExpect(content().string(not(containsString("single-player ("))));
   }
 
   @Test
