@@ -15,6 +15,16 @@ public class QuizAnswerService {
   private boolean answered;
   private boolean finished;
   private final Map<String, Integer> scores = new HashMap<>();
+  private final Map<String, String> displayNames = new HashMap<>();
+
+  public synchronized void registerParticipant(String internalId, String displayName) {
+    if (internalId != null) {
+      scores.putIfAbsent(internalId, 0);
+      if (displayName != null) {
+        displayNames.put(internalId, displayName);
+      }
+    }
+  }
 
   public synchronized void start(QuizQuestion question) {
     currentQuestion = question;
@@ -22,6 +32,7 @@ public class QuizAnswerService {
     answered = false;
     finished = false;
     scores.clear();
+    displayNames.clear();
   }
 
   public synchronized void nextQuestion(QuizQuestion question) {
@@ -38,29 +49,34 @@ public class QuizAnswerService {
     return currentQuestion;
   }
 
-  public synchronized boolean claim(String username) {
+  public synchronized boolean claim(String internalId, String displayName) {
+    registerParticipant(internalId, displayName);
     if (!isStarted() || answerer != null || answered) {
       return false;
     }
-    answerer = username;
-    scores.putIfAbsent(username, 0);
+    answerer = internalId;
     return true;
   }
 
-  public synchronized boolean isAnswerer(String username) {
-    return username != null && username.equals(answerer) && !answered;
+  public synchronized boolean isAnswerer(String internalId) {
+    return internalId != null && internalId.equals(answerer) && !answered;
   }
 
-  public synchronized boolean canAttempt(String username) {
-    return isStarted() && !answered && !finished && (answerer == null || isAnswerer(username));
+  public synchronized boolean canAttempt(String internalId, String displayName) {
+    registerParticipant(internalId, displayName);
+    return isStarted() && !answered && !finished && (answerer == null || isAnswerer(internalId));
   }
 
   public synchronized boolean hasAnswerer() {
     return answerer != null;
   }
 
-  public synchronized int getScore(String username) {
-    return scores.getOrDefault(username, 0);
+  public synchronized int getScore(String internalId) {
+    return internalId == null ? 0 : scores.getOrDefault(internalId, 0);
+  }
+
+  public synchronized String getDisplayName(String internalId) {
+    return internalId == null ? null : displayNames.get(internalId);
   }
 
   public synchronized boolean isFinished() {
@@ -71,17 +87,17 @@ public class QuizAnswerService {
     return Map.copyOf(scores);
   }
 
-  public synchronized AnswerResult answer(String username, int selectedOption) {
-    if (!isStarted() || answered || (answerer != null && !username.equals(answerer))) {
-      return AnswerResult.notAllowed(getScore(username));
+  public synchronized AnswerResult answer(String internalId, String displayName, int selectedOption) {
+    registerParticipant(internalId, displayName);
+    if (!isStarted() || answered || (answerer != null && !internalId.equals(answerer))) {
+      return AnswerResult.notAllowed(getScore(internalId));
     }
 
-    answerer = username;
-    scores.putIfAbsent(username, 0);
+    answerer = internalId;
 
     boolean correct = currentQuestion.getCorrectOption() == selectedOption;
-    int score = getScore(username) + (correct ? 10 : -10);
-    scores.put(username, score);
+    int score = getScore(internalId) + (correct ? 10 : -10);
+    scores.put(internalId, score);
     answered = true;
 
     if (score >= TARGET_SCORE) {
