@@ -24,7 +24,12 @@ public class IndividualQuizController {
       return "redirect:/login";
     }
 
-    QuizAnswerService.AnswerResult result = quizAnswerService.answer(username, option);
+    String internalId = (String) session.getAttribute("internalId");
+    if (internalId == null) {
+      return "redirect:/login";
+    }
+
+    QuizAnswerService.AnswerResult result = quizAnswerService.answer(internalId, username, option);
     if (!result.accepted()) {
       redirectAttributes.addFlashAttribute("answerMessage", "回答権がありません。");
     } else {

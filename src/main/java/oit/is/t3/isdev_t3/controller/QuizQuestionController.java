@@ -38,9 +38,10 @@ public class QuizQuestionController {
     }
     model.addAttribute("isAdmin", "ADMIN".equals(role));
     String username = (String) session.getAttribute("username");
-    model.addAttribute("canAnswer", quizAnswerService.canAttempt(username));
+    String internalId = (String) session.getAttribute("internalId");
+    model.addAttribute("canAnswer", quizAnswerService.canAttempt(internalId, username));
     model.addAttribute("answerClaimed", quizAnswerService.hasAnswerer());
-    model.addAttribute("score", quizAnswerService.getScore(username));
+    model.addAttribute("score", quizAnswerService.getScore(internalId));
     return "quiz";
   }
 

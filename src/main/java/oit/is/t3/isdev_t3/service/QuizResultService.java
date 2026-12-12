@@ -22,7 +22,9 @@ public class QuizResultService {
 
   public List<RankingEntry> individualRanking() {
     return quizAnswerService.getScores().entrySet().stream()
-        .map(e -> new RankingEntry(e.getKey(), e.getValue()))
+        .map(e -> new RankingEntry(
+            quizAnswerService.getDisplayName(e.getKey()),
+            e.getValue()))
         .sorted(Comparator.comparingInt(RankingEntry::score).reversed())
         .collect(Collectors.toList());
   }

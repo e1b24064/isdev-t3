@@ -85,6 +85,30 @@ class IndividualQuizControllerTest {
         .andExpect(redirectedUrl("/login"));
   }
 
+  @Test
+  void 同じ表示名の別セッションは次の問題でも得点が分離される() throws Exception {
+    mockMvc.perform(post("/quiz/answer").session(firstParticipantSession)
+        .param("option", String.valueOf(question.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    QuizQuestion nextQuestion = quizAnswerService.getCurrentQuestion();
+    int incorrectOption = nextQuestion.getCorrectOption() == 1 ? 2 : 1;
+    mockMvc.perform(post("/quiz/answer").session(secondParticipantSession)
+        .param("option", String.valueOf(incorrectOption)))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(get("/quiz").session(firstParticipantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("得点: <span>10</span>")));
+
+    mockMvc.perform(get("/quiz").session(secondParticipantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("得点: <span>-10</span>")));
+  }
+
   private MockHttpSession login(String username) throws Exception {
     MockHttpSession session = new MockHttpSession();
     mockMvc.perform(post("/login").session(session)
