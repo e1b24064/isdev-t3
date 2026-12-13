@@ -41,6 +41,9 @@ public class QuizQuestionController {
     String internalId = (String) session.getAttribute("internalId");
     model.addAttribute("canAnswer", quizAnswerService.canAttempt(internalId, username));
     model.addAttribute("answerClaimed", quizAnswerService.hasAnswerer());
+    model.addAttribute("isAnswered", quizAnswerService.isAnswered());
+    model.addAttribute("isFinished", quizAnswerService.isFinished());
+    model.addAttribute("canNext", quizAnswerService.isAnswered() && !quizAnswerService.isFinished());
     model.addAttribute("score", quizAnswerService.getScore(internalId));
     return "quiz";
   }
