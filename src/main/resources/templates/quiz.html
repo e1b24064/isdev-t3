@@ -26,7 +26,7 @@
         <p id="team-next-respondent">回答担当者: <span th:text="${nextRespondent}">担当者</span></p>
 
         <div id="claim-answer-area">
-          <form th:if="${!isAdmin and username == nextRespondent and !canAnswer}" th:action="@{/quiz/team/{roomId}/claim(roomId=${roomId})}" method="post">
+          <form th:if="${!isAdmin and canClaimAnswer}" th:action="@{/quiz/team/{roomId}/claim(roomId=${roomId})}" method="post">
             <button type="submit">解答権を得る</button>
           </form>
         </div>
@@ -45,7 +45,7 @@
         <div>
           <h3>チーム内チャット</h3>
           <ul id="team-chat-list">
-            <li th:each="chat : ${chatMessages}" th:text="${chat.username + ': ' + chat.message}">メッセージ</li>
+            <li th:each="chat : ${chatMessages}" th:text="${chat.displayName + ': ' + chat.message}">メッセージ</li>
           </ul>
           <form th:if="${!isAdmin}" th:action="@{/quiz/team/{roomId}/chat(roomId=${roomId})}" method="post">
             <input type="text" name="message" required maxlength="255">
@@ -100,7 +100,7 @@
         const messages = await response.json();
         chatList.replaceChildren(...messages.map((chat) => {
           const item = document.createElement("li");
-          item.textContent = `${chat.username}: ${chat.message}`;
+          item.textContent = `${chat.displayName}: ${chat.message}`;
           return item;
         }));
       } catch (error) {

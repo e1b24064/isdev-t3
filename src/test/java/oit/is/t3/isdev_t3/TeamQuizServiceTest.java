@@ -9,13 +9,16 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import oit.is.t3.isdev_t3.model.QuizQuestion;
 import oit.is.t3.isdev_t3.service.TeamQuizService;
+import oit.is.t3.isdev_t3.service.TeamQuizService.TeamMember;
 
 class TeamQuizServiceTest {
 
   @Test
   void teamChatIsVisibleOnlyToSameTeam() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b"), 2, List.of("c")), question(2));
+    service.startRoom(1L, Map.of(
+        1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b")),
+        2, List.of(new TeamMember("c", "c"))), question(2));
 
     assertTrue(service.addChatMessage(1L, 1, "a", "東京が正解"));
 
@@ -26,7 +29,8 @@ class TeamQuizServiceTest {
   @Test
   void onlyCurrentRespondentCanAnswerAndCorrectTeamScoreIncreases() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b")), question(2));
+    service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b"))),
+        question(2));
 
     assertEquals("a", service.getNextRespondent(1L, 1));
     assertFalse(service.claimAnswer(1L, 1, "b"));
@@ -42,7 +46,7 @@ class TeamQuizServiceTest {
   @Test
   void incorrectAnswerDecreasesTeamScore() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a")), question(2));
+    service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"))), question(2));
     service.claimAnswer(1L, 1, "a");
 
     TeamQuizService.AnswerResult result = service.answer(1L, 1, "a", 1);
@@ -55,7 +59,8 @@ class TeamQuizServiceTest {
   @Test
   void nextQuestionRotatesCurrentRespondent() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b")), question(2));
+    service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b"))),
+        question(2));
 
     service.nextQuestion(1L, question(4));
 
@@ -65,7 +70,9 @@ class TeamQuizServiceTest {
   @Test
   void onlyOneTeamCanClaimAnswerAndNextTeamCanClaimAfterAnswer() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b"), 2, List.of("c", "d")), question(2));
+    service.startRoom(1L, Map.of(
+        1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b")),
+        2, List.of(new TeamMember("c", "c"), new TeamMember("d", "d"))), question(2));
 
     assertTrue(service.claimAnswer(1L, 1, "a"));
     assertFalse(service.claimAnswer(1L, 2, "c"));
@@ -78,7 +85,9 @@ class TeamQuizServiceTest {
   @Test
   void nextQuestionUpdatesQuestionAndRotatesEachTeamRespondent() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b"), 2, List.of("c", "d")), question(2));
+    service.startRoom(1L, Map.of(
+        1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b")),
+        2, List.of(new TeamMember("c", "c"), new TeamMember("d", "d"))), question(2));
 
     service.nextQuestion(1L, question(4));
 
@@ -90,7 +99,8 @@ class TeamQuizServiceTest {
   @Test
   void nextRespondentCanClaimAnswerAgainAfterNextQuestion() {
     TeamQuizService service = new TeamQuizService();
-    service.startRoom(1L, Map.of(1, List.of("a", "b")), question(2));
+    service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b"))),
+        question(2));
 
     assertTrue(service.canClaimAnswer(1L, 1, "a"));
     assertTrue(service.claimAnswer(1L, 1, "a"));
@@ -100,6 +110,31 @@ class TeamQuizServiceTest {
     service.nextQuestion(1L, question(4));
 
     assertTrue(service.canClaimAnswer(1L, 1, "b"));
+  }
+
+  @Test
+  void duplicateDisplayNamesAreDistinguishedByParticipantId() {
+    TeamQuizService service = new TeamQuizService();
+    service.startRoom(1L, Map.of(1, List.of(
+        new TeamMember("session-1", "same-player (1)"),
+        new TeamMember("session-2", "same-player (2)"))), question(2));
+
+    assertEquals("same-player (1)", service.getNextRespondent(1L, 1));
+    assertFalse(service.claimAnswer(1L, 1, "session-2"));
+    assertTrue(service.claimAnswer(1L, 1, "session-1"));
+
+    assertTrue(service.addChatMessage(1L, 1, "session-1", "こんにちは"));
+    assertEquals("same-player (1)", service.getChatMessages(1L, 1).get(0).displayName());
+
+    service.answer(1L, 1, "session-1", 2);
+    service.nextQuestion(1L, question(4));
+
+    assertEquals("same-player (2)", service.getNextRespondent(1L, 1));
+    assertFalse(service.claimAnswer(1L, 1, "session-1"));
+    assertTrue(service.claimAnswer(1L, 1, "session-2"));
+
+    assertTrue(service.addChatMessage(1L, 1, "session-2", "次は任せて"));
+    assertEquals("same-player (2)", service.getChatMessages(1L, 1).get(1).displayName());
   }
 
   private QuizQuestion question(int correctOption) {

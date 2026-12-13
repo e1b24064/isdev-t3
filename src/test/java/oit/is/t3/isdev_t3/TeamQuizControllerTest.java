@@ -1,6 +1,8 @@
 package oit.is.t3.isdev_t3;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -63,5 +65,72 @@ class TeamQuizControllerTest {
   void teamChatEndpointRejectsParticipantOutsideStartedTeam() throws Exception {
     mockMvc.perform(get("/quiz/team/999/chat").session(participantSession))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void teamQuizDistinguishesDuplicateUsernamesByParticipantId() throws Exception {
+    MockHttpSession firstDuplicateSession = new MockHttpSession();
+    MockHttpSession secondDuplicateSession = new MockHttpSession();
+    mockMvc.perform(post("/login").session(firstDuplicateSession)
+        .param("username", "same-player").param("password", "p@ss"));
+    mockMvc.perform(post("/login").session(secondDuplicateSession)
+        .param("username", "same-player").param("password", "p@ss"));
+
+    MvcResult createResult = mockMvc.perform(post("/rooms/create")
+        .session(adminSession).param("mode", "TEAM"))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    String roomUrl = createResult.getResponse().getRedirectedUrl();
+
+    mockMvc.perform(post(roomUrl + "/join").session(firstDuplicateSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(roomUrl + "/join").session(secondDuplicateSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(roomUrl + "/assign-teams").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    String teamQuizUrl = roomUrl.replace("/rooms/", "/quiz/team/");
+    mockMvc.perform(post(teamQuizUrl + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    // 同じ表示名の2人のうち、回答担当順にいる方だけがcanClaimAnswer=trueになるはず
+    MvcResult firstState = mockMvc.perform(get(teamQuizUrl + "/state").session(firstDuplicateSession))
+        .andExpect(status().isOk()).andReturn();
+    MvcResult secondState = mockMvc.perform(get(teamQuizUrl + "/state").session(secondDuplicateSession))
+        .andExpect(status().isOk()).andReturn();
+    boolean firstCanClaim = firstState.getResponse().getContentAsString()
+        .contains("\"canClaimAnswer\":true");
+    boolean secondCanClaim = secondState.getResponse().getContentAsString()
+        .contains("\"canClaimAnswer\":true");
+    assertTrue(firstCanClaim ^ secondCanClaim,
+        "同じ表示名の2人のうち、現在の回答担当者だけが解答権を取得できるはず");
+
+    MockHttpSession respondentSession = firstCanClaim ? firstDuplicateSession : secondDuplicateSession;
+    MockHttpSession otherSession = firstCanClaim ? secondDuplicateSession : firstDuplicateSession;
+
+    // 回答担当者ではない方(同名の別内部ID)は解答権を取得できない
+    mockMvc.perform(post(teamQuizUrl + "/claim").session(otherSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(get(teamQuizUrl + "/state").session(otherSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("\"canAnswer\":false")));
+
+    // 回答担当者本人は解答権を取得できる
+    mockMvc.perform(post(teamQuizUrl + "/claim").session(respondentSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(get(teamQuizUrl + "/state").session(respondentSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("\"canAnswer\":true")));
+
+    mockMvc.perform(post(teamQuizUrl + "/chat").session(respondentSession)
+        .param("message", "こっちが回答担当です"))
+        .andExpect(status().is3xxRedirection());
+
+    MvcResult chatResult = mockMvc.perform(get(teamQuizUrl + "/chat").session(otherSession))
+        .andExpect(status().isOk()).andReturn();
+    String chatJson = chatResult.getResponse().getContentAsString();
+    assertTrue(chatJson.contains("same-player (1)") || chatJson.contains("same-player (2)"),
+        "チャットの送信者は番号付き表示名で区別されるはず");
+    assertFalse(chatJson.contains("\"displayName\":\"same-player\","),
+        "チャットの送信者表示名が番号なしの生ユーザー名のままになっていないか");
   }
 }
