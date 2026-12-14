@@ -1,6 +1,8 @@
 package oit.is.t3.isdev_t3.controller;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -39,15 +41,39 @@ public class TeamQuizController {
       return "redirect:/login";
     }
 
-    Map<Integer, List<String>> teams = new TreeMap<>();
-    for (TeamMapper.TeamMemberRow row : teamMapper.selectMembersByRoom(roomId)) {
-      teams.computeIfAbsent(row.teamNumber(), key -> new ArrayList<>()).add(row.username());
+    List<TeamMapper.TeamMemberRow> rows = teamMapper.selectMembersByRoom(roomId);
+    Map<String, String> displayNames = buildDisplayNames(rows);
+
+    Map<Integer, List<TeamQuizService.TeamMember>> teams = new TreeMap<>();
+    for (TeamMapper.TeamMemberRow row : rows) {
+      teams.computeIfAbsent(row.teamNumber(), key -> new ArrayList<>())
+          .add(new TeamQuizService.TeamMember(row.participantId(),
+              displayNames.getOrDefault(row.participantId(), row.username())));
     }
     List<QuizQuestion> questions = quizQuestionMapper.findAll();
     if (!teams.isEmpty() && !questions.isEmpty()) {
       teamQuizService.startRoom(roomId, teams, questions.get(0));
     }
     return "redirect:/quiz/team/" + roomId;
+  }
+
+  private static Map<String, String> buildDisplayNames(List<TeamMapper.TeamMemberRow> rows) {
+    Map<String, Integer> usernameCounts = new HashMap<>();
+    for (TeamMapper.TeamMemberRow row : rows) {
+      usernameCounts.merge(row.username(), 1, Integer::sum);
+    }
+
+    Map<String, Integer> displayNumbers = new HashMap<>();
+    Map<String, String> displayNames = new LinkedHashMap<>();
+    for (TeamMapper.TeamMemberRow row : rows) {
+      if (usernameCounts.get(row.username()) == 1) {
+        displayNames.put(row.participantId(), row.username());
+      } else {
+        int number = displayNumbers.merge(row.username(), 1, Integer::sum);
+        displayNames.put(row.participantId(), row.username() + " (" + number + ")");
+      }
+    }
+    return displayNames;
   }
 
   @GetMapping("/quiz/team/{roomId}")
@@ -57,8 +83,9 @@ public class TeamQuizController {
     if (role == null || username == null) {
       return "redirect:/login";
     }
+    String participantId = session.getId();
 
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     model.addAttribute("roomId", roomId);
     model.addAttribute("quizStarted", teamQuizService.isStarted(roomId));
     model.addAttribute("question", teamQuizService.getCurrentQuestion(roomId));
@@ -70,7 +97,9 @@ public class TeamQuizController {
       model.addAttribute("teamNumber", teamNumber);
       model.addAttribute("teamScore", teamQuizService.getTeamScore(roomId, teamNumber));
       model.addAttribute("chatMessages", teamQuizService.getChatMessages(roomId, teamNumber));
-      model.addAttribute("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, username));
+      model.addAttribute("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, participantId));
+      model.addAttribute("canClaimAnswer",
+          teamQuizService.canClaimAnswer(roomId, teamNumber, participantId));
       model.addAttribute("nextRespondent", teamQuizService.getNextRespondent(roomId, teamNumber));
     }
     model.addAttribute("teamStates", teamQuizService.getTeamStates(roomId));
@@ -90,12 +119,12 @@ public class TeamQuizController {
   public String sendChat(@PathVariable long roomId, @RequestParam String message,
       HttpSession session) {
     String role = (String) session.getAttribute("role");
-    String username = (String) session.getAttribute("username");
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    String participantId = session.getId();
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     if (!"PARTICIPANT".equals(role) || teamNumber == null) {
       return "redirect:/login";
     }
-    teamQuizService.addChatMessage(roomId, teamNumber, username, message);
+    teamQuizService.addChatMessage(roomId, teamNumber, participantId, message);
     return "redirect:/quiz/team/" + roomId;
   }
 
@@ -105,7 +134,8 @@ public class TeamQuizController {
       @PathVariable long roomId, HttpSession session) {
     String role = (String) session.getAttribute("role");
     String username = (String) session.getAttribute("username");
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    String participantId = session.getId();
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     if (role == null || username == null || teamNumber == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }
@@ -114,10 +144,10 @@ public class TeamQuizController {
 
   @PostMapping("/quiz/team/{roomId}/claim")
   public String claimAnswer(@PathVariable long roomId, HttpSession session) {
-    String username = (String) session.getAttribute("username");
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    String participantId = session.getId();
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     if (teamNumber != null) {
-      teamQuizService.claimAnswer(roomId, teamNumber, username);
+      teamQuizService.claimAnswer(roomId, teamNumber, participantId);
     }
     return "redirect:/quiz/team/" + roomId;
   }
@@ -125,10 +155,10 @@ public class TeamQuizController {
   @PostMapping("/quiz/team/{roomId}/answer")
   public String answer(@PathVariable long roomId, @RequestParam int option,
       HttpSession session) {
-    String username = (String) session.getAttribute("username");
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    String participantId = session.getId();
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     if (teamNumber != null) {
-      teamQuizService.answer(roomId, teamNumber, username, option);
+      teamQuizService.answer(roomId, teamNumber, participantId, option);
     }
     return "redirect:/quiz/team/" + roomId;
   }
@@ -163,7 +193,8 @@ public class TeamQuizController {
       @PathVariable long roomId, HttpSession session) {
     String username = (String) session.getAttribute("username");
     String role = (String) session.getAttribute("role");
-    Integer teamNumber = teamQuizService.getTeamNumber(roomId, username);
+    String participantId = session.getId();
+    Integer teamNumber = teamQuizService.getTeamNumber(roomId, participantId);
     if (role == null || username == null) {
       return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
     }
@@ -178,8 +209,8 @@ public class TeamQuizController {
       state.put("teamNumber", teamNumber);
       state.put("teamScore", teamQuizService.getTeamScore(roomId, teamNumber));
       state.put("nextRespondent", teamQuizService.getNextRespondent(roomId, teamNumber));
-      state.put("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, username));
-      state.put("canClaimAnswer", teamQuizService.canClaimAnswer(roomId, teamNumber, username));
+      state.put("canAnswer", teamQuizService.isAnswerer(roomId, teamNumber, participantId));
+      state.put("canClaimAnswer", teamQuizService.canClaimAnswer(roomId, teamNumber, participantId));
     }
     state.put("answeringTeamNumber", teamQuizService.getAnsweringTeamNumber(roomId));
     if (question != null) {
