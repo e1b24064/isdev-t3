@@ -36,6 +36,9 @@ public class QuizAnswerService {
   }
 
   public synchronized void nextQuestion(QuizQuestion question) {
+    if (finished) {
+      return;
+    }
     currentQuestion = question;
     answerer = null;
     answered = false;
@@ -51,7 +54,7 @@ public class QuizAnswerService {
 
   public synchronized boolean claim(String internalId, String displayName) {
     registerParticipant(internalId, displayName);
-    if (!isStarted() || answerer != null || answered) {
+    if (!isStarted() || finished || answerer != null || answered) {
       return false;
     }
     answerer = internalId;
@@ -87,9 +90,13 @@ public class QuizAnswerService {
     return Map.copyOf(scores);
   }
 
+  public synchronized boolean isAnswered() {
+    return answered;
+  }
+
   public synchronized AnswerResult answer(String internalId, String displayName, int selectedOption) {
     registerParticipant(internalId, displayName);
-    if (!isStarted() || answered || (answerer != null && !internalId.equals(answerer))) {
+    if (!isStarted() || finished || answered || (answerer != null && !internalId.equals(answerer))) {
       return AnswerResult.notAllowed(getScore(internalId));
     }
 

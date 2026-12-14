@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.MockMvc;
 import oit.is.t3.isdev_t3.mapper.QuizQuestionMapper;
 import oit.is.t3.isdev_t3.model.QuizQuestion;
+import oit.is.t3.isdev_t3.service.QuizAnswerService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -32,6 +33,9 @@ class QuizQuestionControllerTest {
 
   @Autowired
   private QuizQuestionMapper quizQuestionMapper;
+
+  @Autowired
+  private QuizAnswerService quizAnswerService;
 
   private MockHttpSession adminSession;
   private MockHttpSession participantSession;
@@ -112,5 +116,95 @@ class QuizQuestionControllerTest {
     org.assertj.core.api.Assertions.assertThat(participantResponse)
         .contains(adminResponse.substring(adminResponse.indexOf("<h2>"),
             adminResponse.indexOf("</h2>") + "</h2>".length()));
+  }
+
+  @Test
+  void 回答前は管理者に次の問題へボタンを表示しない() throws Exception {
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(get("/quiz").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("次の問題へ"))));
+  }
+
+  @Test
+  void 回答後は管理者に次の問題へボタンを表示する() throws Exception {
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+    QuizQuestion question = quizAnswerService.getCurrentQuestion();
+
+    mockMvc.perform(post("/quiz/answer").session(participantSession)
+        .param("option", String.valueOf(question.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(get("/quiz").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("次の問題へ")));
+  }
+
+  @Test
+  void 管理者が次の問題へを押すと問題文が変わる() throws Exception {
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+    QuizQuestion before = quizAnswerService.getCurrentQuestion();
+    mockMvc.perform(post("/quiz/answer").session(participantSession)
+        .param("option", String.valueOf(before.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/quiz"));
+
+    QuizQuestion after = quizAnswerService.getCurrentQuestion();
+    org.assertj.core.api.Assertions.assertThat(after.getId()).isNotEqualTo(before.getId());
+  }
+
+  @Test
+  void 三十点到達後は終了表示を出して回答と次問を拒否する() throws Exception {
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    for (int i = 0; i < 3; i++) {
+      QuizQuestion question = quizAnswerService.getCurrentQuestion();
+      mockMvc.perform(post("/quiz/answer").session(participantSession)
+          .param("option", String.valueOf(question.getCorrectOption())))
+          .andExpect(status().is3xxRedirection());
+      if (i < 2) {
+        mockMvc.perform(post("/quiz/next").session(adminSession))
+            .andExpect(status().is3xxRedirection());
+      }
+    }
+
+    mockMvc.perform(get("/quiz").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("ゲーム終了")))
+        .andExpect(content().string(not(containsString("次の問題へ"))));
+    mockMvc.perform(get("/quiz").session(participantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("ゲーム終了")))
+        .andExpect(content().string(not(containsString("name=\"option\""))));
+
+    QuizQuestion finishedQuestion = quizAnswerService.getCurrentQuestion();
+    mockMvc.perform(post("/quiz/answer").session(participantSession)
+        .param("option", "1"))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.isFinished()).isTrue();
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getCurrentQuestion().getId())
+        .isEqualTo(finishedQuestion.getId());
+  }
+
+  @Test
+  void 個人戦画面は回答状態を反映するため定期更新する() throws Exception {
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    mockMvc.perform(get("/quiz").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("window.location.reload()")))
+        .andExpect(content().string(containsString("window.setInterval")));
   }
 }

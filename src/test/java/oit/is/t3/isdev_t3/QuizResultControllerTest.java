@@ -110,6 +110,38 @@ class QuizResultControllerTest {
         .andExpect(content().string(containsString("30")));
   }
 
+  @Test
+  void individualResultDistinguishesDuplicateNamesWithNumberedEntries() throws Exception {
+    MockHttpSession firstDuplicateSession = login("same-player");
+    MockHttpSession secondDuplicateSession = login("same-player");
+
+    mockMvc.perform(post("/quiz/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    answerCorrectly(firstDuplicateSession);
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+    answerCorrectly(firstDuplicateSession);
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    answerCorrectly(secondDuplicateSession);
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+    answerCorrectly(secondDuplicateSession);
+    mockMvc.perform(post("/quiz/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    answerCorrectly(firstDuplicateSession);
+
+    mockMvc.perform(get("/quiz/result").session(firstDuplicateSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("same-player (1)")))
+        .andExpect(content().string(containsString("same-player (2)")))
+        .andExpect(content().string(containsString("30")))
+        .andExpect(content().string(containsString("20")));
+  }
+
   private void answerCorrectly(MockHttpSession session) throws Exception {
     QuizQuestion question = quizAnswerService.getCurrentQuestion();
     mockMvc.perform(post("/quiz/answer").session(session)
