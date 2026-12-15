@@ -27,4 +27,11 @@ public class AuthController {
     session.setAttribute("displayName", username);
     return "redirect:/title";
   }
+
+  @PostMapping("/logout")
+  public String logout(HttpSession session) {
+    // 認証情報だけでなく、この利用者のセッション全体を無効化する。
+    session.invalidate();
+    return "redirect:/login";
+  }
 }
