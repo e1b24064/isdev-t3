@@ -23,16 +23,18 @@
 
       <section th:if="${question != null}">
         <h3 id="team-question-text" th:text="${question.questionText}">問題文</h3>
+        <p th:if="${isFinished}" id="team-game-finished">ゲーム終了</p>
         <p id="team-next-respondent">回答担当者: <span th:text="${nextRespondent}">担当者</span></p>
 
         <div id="claim-answer-area">
-          <form th:if="${!isAdmin and username == nextRespondent and !canAnswer}"
+          <form th:if="${!isAdmin and username == nextRespondent and !canAnswer and !isFinished}"
             th:action="@{/quiz/team/{roomId}/claim(roomId=${roomId})}" method="post">
             <button type="submit">解答権を得る</button>
           </form>
         </div>
 
-        <form th:if="${!isAdmin}" th:action="@{/quiz/team/{roomId}/answer(roomId=${roomId})}" method="post">
+        <form th:if="${!isAdmin and !isFinished}" th:action="@{/quiz/team/{roomId}/answer(roomId=${roomId})}"
+          method="post">
           <button type="submit" name="option" value="1" th:text="${question.optionA}"
             th:disabled="${!canAnswer}">選択肢A</button>
           <button type="submit" name="option" value="2" th:text="${question.optionB}"
@@ -55,7 +57,7 @@
         </div>
       </section>
 
-      <form th:if="${isAdmin}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
+      <form th:if="${isAdmin and canNext}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
         <button type="submit">次の問題へ</button>
       </form>
     </section>
@@ -88,7 +90,8 @@
         </div>
       </div>
 
-      <form th:if="${question != null}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
+      <form th:if="${question != null and canNext}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}"
+        method="post">
         <button type="submit">次の問題へ</button>
       </form>
     </section>

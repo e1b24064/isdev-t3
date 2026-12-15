@@ -92,6 +92,8 @@ public class TeamQuizController {
     model.addAttribute("isAdmin", "ADMIN".equals(role));
     model.addAttribute("username", username);
     model.addAttribute("teamQuiz", true);
+    model.addAttribute("isFinished", teamQuizService.isFinished(roomId));
+    model.addAttribute("canNext", teamQuizService.canNextQuestion(roomId));
 
     if (teamNumber != null) {
       model.addAttribute("teamNumber", teamNumber);
@@ -168,6 +170,9 @@ public class TeamQuizController {
     if (!"ADMIN".equals(session.getAttribute("role"))) {
       return "redirect:/login";
     }
+    if (!teamQuizService.canNextQuestion(roomId)) {
+      return "redirect:/quiz/team/" + roomId;
+    }
     List<QuizQuestion> questions = quizQuestionMapper.findAll();
     if (questions.isEmpty()) {
       return "redirect:/quiz/team/" + roomId;
@@ -213,6 +218,8 @@ public class TeamQuizController {
       state.put("canClaimAnswer", teamQuizService.canClaimAnswer(roomId, teamNumber, participantId));
     }
     state.put("answeringTeamNumber", teamQuizService.getAnsweringTeamNumber(roomId));
+    state.put("isFinished", teamQuizService.isFinished(roomId));
+    state.put("canNext", teamQuizService.canNextQuestion(roomId));
     if (question != null) {
       state.put("questionText", question.getQuestionText());
       state.put("optionA", question.getOptionA());

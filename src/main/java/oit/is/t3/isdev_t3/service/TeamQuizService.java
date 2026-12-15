@@ -134,7 +134,7 @@ public class TeamQuizService {
 
   public synchronized void nextQuestion(long roomId, QuizQuestion question) {
     TeamRoomState state = rooms.get(roomId);
-    if (state == null) {
+    if (state == null || state.finished || !isAnyTeamAnswered(roomId)) {
       return;
     }
     state.question = question;
@@ -147,6 +147,24 @@ public class TeamQuizService {
         team.currentMemberIndex = (currentIndex + 1) % team.members.size();
       }
     }
+  }
+
+  public synchronized boolean canNextQuestion(long roomId) {
+    TeamRoomState state = rooms.get(roomId);
+    return state != null && !state.finished && isAnyTeamAnswered(roomId);
+  }
+
+  private synchronized boolean isAnyTeamAnswered(long roomId) {
+    TeamRoomState state = rooms.get(roomId);
+    if (state == null) {
+      return false;
+    }
+    for (TeamState team : state.teams.values()) {
+      if (team.answered) {
+        return true;
+      }
+    }
+    return false;
   }
 
   public synchronized String getNextRespondent(long roomId, int teamNumber) {
