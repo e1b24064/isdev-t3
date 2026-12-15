@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -44,7 +45,10 @@ class AuthControllerTest {
         .andExpect(view().name("title"))
         .andExpect(content().string(containsString("部屋を作成")))
         .andExpect(content().string(containsString("個人戦")))
-        .andExpect(content().string(containsString("チーム戦")));
+        .andExpect(content().string(containsString("チーム戦")))
+        .andExpect(content().string(containsString("action=\"/logout\" method=\"post\"")))
+        .andExpect(content().string(containsString("onsubmit=\"return confirm('ログアウトしてもよろしいですか？')\"")))
+        .andExpect(content().string(containsString("ログアウト")));
   }
 
   @Test
@@ -63,7 +67,27 @@ class AuthControllerTest {
         .andExpect(view().name("title"))
         .andExpect(content().string(containsString("部屋に参加")))
         .andExpect(content().string(containsString("部屋ID")))
-        .andExpect(content().string(not(containsString("部屋を作成"))));
+        .andExpect(content().string(not(containsString("部屋を作成"))))
+        .andExpect(content().string(containsString("action=\"/logout\" method=\"post\"")))
+        .andExpect(content().string(containsString("onsubmit=\"return confirm('ログアウトしてもよろしいですか？')\"")))
+        .andExpect(content().string(containsString("ログアウト")));
+  }
+
+  @Test
+  void adminAndParticipantCanLogoutAndCannotReturnToTitle() throws Exception {
+    for (String username : List.of("admin", "participant")) {
+      MockHttpSession session = login(username);
+
+      mockMvc.perform(post("/logout").session(session))
+          .andExpect(status().is3xxRedirection())
+          .andExpect(redirectedUrl("/login"));
+
+      assertTrue(session.isInvalid());
+      // 破棄済みセッションを再利用せず、新しい未ログイン要求として保護画面を確認する。
+      mockMvc.perform(get("/title"))
+          .andExpect(status().is3xxRedirection())
+          .andExpect(redirectedUrl("/login"));
+    }
   }
 
   @Test
