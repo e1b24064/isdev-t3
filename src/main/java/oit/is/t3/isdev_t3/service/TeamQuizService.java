@@ -116,6 +116,7 @@ public class TeamQuizService {
     team.answered = true;
     state.answeringTeamNumber = null;
 
+    // どれか1チームが目標点に届いた時点で、ルーム全体の進行を終了する。
     if (team.score >= TARGET_SCORE) {
       state.finished = true;
     }
@@ -134,6 +135,7 @@ public class TeamQuizService {
 
   public synchronized void nextQuestion(long roomId, QuizQuestion question) {
     TeamRoomState state = rooms.get(roomId);
+    // 未回答の間とゲーム終了後は、管理者からの次問要求でも状態を進めない。
     if (state == null || state.finished || !isAnyTeamAnswered(roomId)) {
       return;
     }
@@ -154,6 +156,7 @@ public class TeamQuizService {
     return state != null && !state.finished && isAnyTeamAnswered(roomId);
   }
 
+  // 次問ボタンは、現在の問題に少なくとも1チームが回答した後だけ有効にする。
   private synchronized boolean isAnyTeamAnswered(long roomId) {
     TeamRoomState state = rooms.get(roomId);
     if (state == null) {

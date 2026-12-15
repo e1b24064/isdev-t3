@@ -157,7 +157,10 @@ class TeamQuizControllerTest {
 
     MvcResult beforeAnswer = mockMvc.perform(get(teamQuizUrl).session(adminSession))
         .andExpect(status().isOk()).andReturn();
-    assertFalse(beforeAnswer.getResponse().getContentAsString().contains("次の問題へ"));
+    String adminHtmlBeforeAnswer = beforeAnswer.getResponse().getContentAsString();
+    assertFalse(adminHtmlBeforeAnswer.contains("次の問題へ"));
+    // チーム管理者はteamNumberがnullでも、個人戦用の得点表示へ入らない。
+    assertFalse(adminHtmlBeforeAnswer.contains("<p>得点: <span"));
 
     mockMvc.perform(post(teamQuizUrl + "/claim").session(participantSession))
         .andExpect(status().is3xxRedirection());

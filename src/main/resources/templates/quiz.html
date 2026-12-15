@@ -16,6 +16,7 @@
 
     <p th:if="${teamNumber == null and !quizStarted}">管理者が問題を開始するまでお待ちください。</p>
 
+    <!-- チーム参加者向け。終了後も画面には留め、回答操作だけを隠す。 -->
     <section th:if="${teamNumber != null}">
       <h2 th:text="${'チーム ' + teamNumber}">チーム</h2>
       <p>チーム得点: <span id="team-score" th:text="${teamScore}">0</span></p>
@@ -57,12 +58,14 @@
         </div>
       </section>
 
+      <!-- 回答前・終了後は次問へ進ませない。 -->
       <form th:if="${isAdmin and canNext}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}" method="post">
         <button type="submit">次の問題へ</button>
       </form>
     </section>
 
-    <section th:if="${teamNumber == null and question != null}">
+    <!-- teamQuizが未設定の個人戦だけに限定し、チーム管理者を個人戦表示へ流さない。 -->
+    <section th:if="${teamQuiz == null and teamNumber == null and question != null}">
       <h2 th:text="${question.questionText}">問題文</h2>
       <p th:if="${isFinished}" id="individual-game-finished">ゲーム終了</p>
       <p th:if="${answerMessage != null}" th:text="${answerMessage}"></p>
@@ -82,6 +85,8 @@
     <section th:if="${teamQuiz != null and teamQuiz and isAdmin}">
       <h2>チーム戦管理画面</h2>
       <h3 th:if="${question != null}" th:text="${question.questionText}">問題文</h3>
+      <!-- 管理者にも終了状態を示し、結果画面へ遷移せず管理画面に留める。 -->
+      <p th:if="${isFinished}" id="team-admin-game-finished">ゲーム終了</p>
 
       <div th:if="${teamStates != null}">
         <h3>チーム得点</h3>
@@ -90,6 +95,7 @@
         </div>
       </div>
 
+      <!-- 次問可否はサーバー状態に基づき、未回答・終了後はボタンを描画しない。 -->
       <form th:if="${question != null and canNext}" th:action="@{/quiz/team/{roomId}/next(roomId=${roomId})}"
         method="post">
         <button type="submit">次の問題へ</button>
