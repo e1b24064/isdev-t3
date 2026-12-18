@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import oit.is.t3.isdev_t3.model.QuizQuestion;
 import oit.is.t3.isdev_t3.service.QuizAnswerService;
 
@@ -107,6 +110,25 @@ class IndividualQuizControllerTest {
     mockMvc.perform(get("/quiz").session(secondParticipantSession))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("得点: <span>-10</span>")));
+  }
+
+  @Test
+  void 個人戦の参加者には文字送りがあり管理者は即時表示になる() throws Exception {
+    MvcResult participantPage = mockMvc.perform(get("/quiz").session(firstParticipantSession))
+        .andExpect(status().isOk()).andReturn();
+    String participantHtml = participantPage.getResponse().getContentAsString();
+    assertTrue(participantHtml.contains("<h2>") || participantHtml.contains("<h2 "),
+        "参加者には問題文の見出しが必要");
+    assertTrue(participantHtml.contains("animateQuestionText("),
+        "参加者には問題文の文字送りスクリプトが必要");
+
+    MvcResult adminPage = mockMvc.perform(get("/quiz").session(adminSession))
+        .andExpect(status().isOk()).andReturn();
+    String adminHtml = adminPage.getResponse().getContentAsString();
+    assertFalse(adminHtml.contains("id=\"individual-question-text\""),
+        "管理者の問題文に参加者向け文字送り識別子を付けない");
+    assertFalse(adminHtml.contains("animateQuestionText("),
+        "管理者には問題文の文字送りスクリプトを付けない");
   }
 
   private MockHttpSession login(String username) throws Exception {
