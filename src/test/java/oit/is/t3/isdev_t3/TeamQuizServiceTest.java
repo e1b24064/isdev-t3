@@ -62,6 +62,8 @@ class TeamQuizServiceTest {
     service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b"))),
         question(2));
 
+    assertTrue(service.claimAnswer(1L, 1, "a"));
+    service.answer(1L, 1, "a", 2);
     service.nextQuestion(1L, question(4));
 
     assertEquals("b", service.getNextRespondent(1L, 1));
@@ -89,6 +91,8 @@ class TeamQuizServiceTest {
         1, List.of(new TeamMember("a", "a"), new TeamMember("b", "b")),
         2, List.of(new TeamMember("c", "c"), new TeamMember("d", "d"))), question(2));
 
+    assertTrue(service.claimAnswer(1L, 1, "a"));
+    service.answer(1L, 1, "a", 2);
     service.nextQuestion(1L, question(4));
 
     assertEquals(4, service.getCurrentQuestion(1L).getCorrectOption());
@@ -135,6 +139,30 @@ class TeamQuizServiceTest {
 
     assertTrue(service.addChatMessage(1L, 1, "session-2", "次は任せて"));
     assertEquals("same-player (2)", service.getChatMessages(1L, 1).get(1).displayName());
+  }
+
+  @Test
+  void teamQuizFinishesAtTargetScoreAndRejectsAnswerAndNextQuestion() {
+    TeamQuizService service = new TeamQuizService();
+    service.startRoom(1L, Map.of(1, List.of(new TeamMember("a", "a"))), question(2));
+
+    for (int i = 0; i < 3; i++) {
+      assertTrue(service.claimAnswer(1L, 1, "a"));
+      assertTrue(service.answer(1L, 1, "a", 2).accepted());
+      if (i < 2) {
+        service.nextQuestion(1L, question(2));
+      }
+    }
+
+    assertTrue(service.isFinished(1L));
+    assertFalse(service.canNextQuestion(1L));
+    QuizQuestion finishedQuestion = service.getCurrentQuestion(1L);
+
+    assertFalse(service.claimAnswer(1L, 1, "a"));
+    assertFalse(service.answer(1L, 1, "a", 2).accepted());
+    service.nextQuestion(1L, question(4));
+
+    assertEquals(finishedQuestion, service.getCurrentQuestion(1L));
   }
 
   private QuizQuestion question(int correctOption) {

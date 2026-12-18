@@ -92,6 +92,9 @@ public class TeamQuizController {
     model.addAttribute("isAdmin", "ADMIN".equals(role));
     model.addAttribute("username", username);
     model.addAttribute("teamQuiz", true);
+    // 終了表示と次問ボタンの可否は、参加者・管理者で同じルーム状態を使う。
+    model.addAttribute("isFinished", teamQuizService.isFinished(roomId));
+    model.addAttribute("canNext", teamQuizService.canNextQuestion(roomId));
 
     if (teamNumber != null) {
       model.addAttribute("teamNumber", teamNumber);
@@ -168,6 +171,10 @@ public class TeamQuizController {
     if (!"ADMIN".equals(session.getAttribute("role"))) {
       return "redirect:/login";
     }
+    // 画面側の非表示だけに頼らず、未回答・終了後の直接POSTも拒否する。
+    if (!teamQuizService.canNextQuestion(roomId)) {
+      return "redirect:/quiz/team/" + roomId;
+    }
     List<QuizQuestion> questions = quizQuestionMapper.findAll();
     if (questions.isEmpty()) {
       return "redirect:/quiz/team/" + roomId;
@@ -213,6 +220,9 @@ public class TeamQuizController {
       state.put("canClaimAnswer", teamQuizService.canClaimAnswer(roomId, teamNumber, participantId));
     }
     state.put("answeringTeamNumber", teamQuizService.getAnsweringTeamNumber(roomId));
+    // ポーリング中の画面にも終了状態を返し、回答・次問操作の表示を同期する。
+    state.put("isFinished", teamQuizService.isFinished(roomId));
+    state.put("canNext", teamQuizService.canNextQuestion(roomId));
     if (question != null) {
       state.put("questionText", question.getQuestionText());
       state.put("optionA", question.getOptionA());

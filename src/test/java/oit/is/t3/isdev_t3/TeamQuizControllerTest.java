@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import oit.is.t3.isdev_t3.mapper.QuizQuestionMapper;
+import oit.is.t3.isdev_t3.model.QuizQuestion;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +26,9 @@ class TeamQuizControllerTest {
 
   @Autowired
   private MockMvc mockMvc;
+
+  @Autowired
+  private QuizQuestionMapper quizQuestionMapper;
 
   private MockHttpSession adminSession;
   private MockHttpSession participantSession;
@@ -132,5 +138,92 @@ class TeamQuizControllerTest {
         "チャットの送信者は番号付き表示名で区別されるはず");
     assertFalse(chatJson.contains("\"displayName\":\"same-player\","),
         "チャットの送信者表示名が番号なしの生ユーザー名のままになっていないか");
+  }
+
+  @Test
+  void teamQuizNextButtonRequiresAtLeastOneAnswerAndMovesToNextQuestion() throws Exception {
+    MvcResult createResult = mockMvc.perform(post("/rooms/create")
+        .session(adminSession).param("mode", "TEAM"))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    String roomUrl = createResult.getResponse().getRedirectedUrl();
+    mockMvc.perform(post(roomUrl + "/join").session(participantSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(roomUrl + "/assign-teams").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    String teamQuizUrl = roomUrl.replace("/rooms/", "/quiz/team/");
+    mockMvc.perform(post(teamQuizUrl + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    MvcResult beforeAnswer = mockMvc.perform(get(teamQuizUrl).session(adminSession))
+        .andExpect(status().isOk()).andReturn();
+    String adminHtmlBeforeAnswer = beforeAnswer.getResponse().getContentAsString();
+    assertFalse(adminHtmlBeforeAnswer.contains("次の問題へ"));
+    // チーム管理者はteamNumberがnullでも、個人戦用の得点表示へ入らない。
+    assertFalse(adminHtmlBeforeAnswer.contains("<p>得点: <span"));
+
+    mockMvc.perform(post(teamQuizUrl + "/claim").session(participantSession))
+        .andExpect(status().is3xxRedirection());
+    QuizQuestion question = quizQuestionMapper.findAll().get(0);
+    mockMvc.perform(post(teamQuizUrl + "/answer").session(participantSession)
+        .param("option", String.valueOf(question.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+
+    MvcResult afterAnswer = mockMvc.perform(get(teamQuizUrl).session(adminSession))
+        .andExpect(status().isOk()).andReturn();
+    assertTrue(afterAnswer.getResponse().getContentAsString().contains("次の問題へ"));
+
+    mockMvc.perform(post(teamQuizUrl + "/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void teamQuizFinishesAtThirtyAndStopsAnswerAndNextOperations() throws Exception {
+    MvcResult createResult = mockMvc.perform(post("/rooms/create")
+        .session(adminSession).param("mode", "TEAM"))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    String roomUrl = createResult.getResponse().getRedirectedUrl();
+    mockMvc.perform(post(roomUrl + "/join").session(participantSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(roomUrl + "/assign-teams").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    String teamQuizUrl = roomUrl.replace("/rooms/", "/quiz/team/");
+    mockMvc.perform(post(teamQuizUrl + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    QuizQuestion question = quizQuestionMapper.findAll().get(0);
+    java.util.List<QuizQuestion> questions = quizQuestionMapper.findAll();
+    for (int i = 0; i < 3; i++) {
+      mockMvc.perform(post(teamQuizUrl + "/claim").session(participantSession))
+          .andExpect(status().is3xxRedirection());
+      mockMvc.perform(post(teamQuizUrl + "/answer").session(participantSession)
+          .param("option", String.valueOf(questions.get(i).getCorrectOption())))
+          .andExpect(status().is3xxRedirection());
+      if (i < 2) {
+        mockMvc.perform(post(teamQuizUrl + "/next").session(adminSession))
+            .andExpect(status().is3xxRedirection());
+      }
+    }
+
+    MvcResult finishedState = mockMvc.perform(get(teamQuizUrl + "/state").session(participantSession))
+        .andExpect(status().isOk()).andReturn();
+    assertTrue(finishedState.getResponse().getContentAsString().contains("\"isFinished\":true"));
+    assertTrue(finishedState.getResponse().getContentAsString().contains("\"canAnswer\":false"));
+
+    MvcResult participantPage = mockMvc.perform(get(teamQuizUrl).session(participantSession))
+        .andExpect(status().isOk()).andReturn();
+    String participantHtml = participantPage.getResponse().getContentAsString();
+    assertTrue(participantHtml.contains("ゲーム終了"));
+
+    MvcResult adminPage = mockMvc.perform(get(teamQuizUrl).session(adminSession))
+        .andExpect(status().isOk()).andReturn();
+    assertTrue(adminPage.getResponse().getContentAsString().contains("ゲーム終了"));
+    assertFalse(adminPage.getResponse().getContentAsString().contains("次の問題へ"));
+
+    mockMvc.perform(post(teamQuizUrl + "/answer").session(participantSession)
+        .param("option", "1")).andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(teamQuizUrl + "/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
   }
 }
