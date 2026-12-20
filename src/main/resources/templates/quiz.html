@@ -23,7 +23,8 @@
       <p th:if="${question == null}">管理者がチーム戦の問題を開始するまでお待ちください。</p>
 
       <section th:if="${question != null}">
-        <h3 id="team-question-text" th:text="${question.questionText}">問題文</h3>
+        <h3 id="team-question-text" th:if="${!isAdmin}" th:text="${question.questionText}">問題文</h3>
+        <h3 th:if="${isAdmin}" th:text="${question.questionText}">問題文</h3>
         <p th:if="${isFinished}" id="team-game-finished">ゲーム終了</p>
         <p id="team-next-respondent">回答担当者: <span th:text="${nextRespondent}">担当者</span></p>
 
@@ -66,7 +67,8 @@
 
     <!-- teamQuizが未設定の個人戦だけに限定し、チーム管理者を個人戦表示へ流さない。 -->
     <section th:if="${teamQuiz == null and teamNumber == null and question != null}">
-      <h2 th:text="${question.questionText}">問題文</h2>
+      <h2 th:if="${!isAdmin}" th:text="${question.questionText}">問題文</h2>
+      <h2 th:if="${isAdmin}" th:text="${question.questionText}">問題文</h2>
       <p th:if="${isFinished}" id="individual-game-finished">ゲーム終了</p>
       <p th:if="${answerMessage != null}" th:text="${answerMessage}"></p>
       <p>得点: <span th:text="${score}">0</span></p>
@@ -104,8 +106,31 @@
   </main>
 
   <script th:if="${teamNumber != null}" th:inline="javascript">
+    // チーム参加者だけに問題文を文字送りし、連続更新時は前回の文字送りを止める。
+    function animateQuestionText(element, text) {
+      if (!element || element.dataset.fullText === text) return;
+      element.dataset.fullText = text;
+      if (element.dataset.animationTimerId) {
+        window.clearInterval(Number(element.dataset.animationTimerId));
+      }
+      element.textContent = "";
+      let index = 0;
+      const timerId = window.setInterval(() => {
+        index += 1;
+        element.textContent = text.slice(0, index);
+        if (index >= text.length) {
+          element.textContent = text;
+          window.clearInterval(timerId);
+        }
+      }, 80);
+      element.dataset.animationTimerId = String(timerId);
+    }
+
     const chatList = document.getElementById("team-chat-list");
     const roomId = /*[[${roomId}]]*/ 0;
+
+    const initialTeamQuestion = document.getElementById("team-question-text");
+    if (initialTeamQuestion) animateQuestionText(initialTeamQuestion, initialTeamQuestion.textContent);
 
     async function refreshTeamChat() {
       try {
@@ -132,35 +157,36 @@
         if (score) score.textContent = state.teamScore;
 
         if (state.questionText) {
+          // 状態更新で届いた次の問題も参加者画面だけ文字送りで表示する。
           const question = document.getElementById("team-question-text");
-          if (question) question.textContent = state.questionText;
-
-          const respondent = document.getElementById("team-next-respondent");
-          if (respondent) respondent.textContent = `回答担当者: ${state.nextRespondent}`;
-
-          const claimArea = document.getElementById("claim-answer-area");
-          if (claimArea) {
-            claimArea.replaceChildren();
-            if (state.canClaimAnswer) {
-              const form = document.createElement("form");
-              form.action = `/quiz/team/${roomId}/claim`;
-              form.method = "post";
-              const button = document.createElement("button");
-              button.type = "submit";
-              button.textContent = "解答権を得る";
-              form.appendChild(button);
-              claimArea.appendChild(form);
-            }
-          }
-
-          ["optionA", "optionB", "optionC", "optionD"].forEach((key, index) => {
-            const button = document.querySelector(`button[name="option"][value="${index + 1}"]`);
-            if (button && state[key]) {
-              button.textContent = state[key];
-              button.disabled = !state.canAnswer;
-            }
-          });
+          animateQuestionText(question, state.questionText);
         }
+
+        const respondent = document.getElementById("team-next-respondent");
+        if (respondent) respondent.textContent = `回答担当者: ${state.nextRespondent}`;
+
+        const claimArea = document.getElementById("claim-answer-area");
+        if (claimArea) {
+          claimArea.replaceChildren();
+          if (state.canClaimAnswer) {
+            const form = document.createElement("form");
+            form.action = `/quiz/team/${roomId}/claim`;
+            form.method = "post";
+            const button = document.createElement("button");
+            button.type = "submit";
+            button.textContent = "解答権を得る";
+            form.appendChild(button);
+            claimArea.appendChild(form);
+          }
+        }
+
+        ["optionA", "optionB", "optionC", "optionD"].forEach((key, index) => {
+          const button = document.querySelector(`button[name="option"][value="${index + 1}"]`);
+          if (button && state[key]) {
+            button.textContent = state[key];
+            button.disabled = !state.canAnswer;
+          }
+        });
       } catch (error) {
         console.error("チームクイズ状態の更新に失敗しました。", error);
       }
@@ -182,6 +208,7 @@
         const state = await response.json();
 
         if (state.questionText) {
+          // 管理者の問題文は文字送りせず、更新と同時に全文を表示する。
           const heading = document.querySelector("section section h3");
           if (heading) heading.textContent = state.questionText;
         }
@@ -207,6 +234,38 @@
 
   <script th:if="${teamNumber == null and teamQuiz == null}" th:inline="javascript">
     window.setInterval(() => window.location.reload(), 3000);
+  </script>
+
+  <script th:if="${teamNumber == null and teamQuiz == null and !isAdmin}" th:inline="javascript">
+    // 個人戦参加者の問題文だけを文字送りし、管理者には即時表示する。
+    const individualQuestionTextKey = "individualAnimatedQuestionText";
+
+    function animateQuestionText(element, text) {
+      if (!element || element.dataset.fullText === text) return;
+      if (window.sessionStorage.getItem(individualQuestionTextKey) === text) {
+        element.textContent = text;
+        return;
+      }
+      window.sessionStorage.setItem(individualQuestionTextKey, text);
+      element.dataset.fullText = text;
+      if (element.dataset.animationTimerId) {
+        window.clearInterval(Number(element.dataset.animationTimerId));
+      }
+      element.textContent = "";
+      let index = 0;
+      const timerId = window.setInterval(() => {
+        index += 1;
+        element.textContent = text.slice(0, index);
+        if (index >= text.length) {
+          element.textContent = text;
+          window.clearInterval(timerId);
+        }
+      }, 80);
+      element.dataset.animationTimerId = String(timerId);
+    }
+
+    const individualQuestion = document.querySelector("section h2");
+    if (individualQuestion) animateQuestionText(individualQuestion, individualQuestion.textContent);
   </script>
 </body>
 

@@ -226,4 +226,37 @@ class TeamQuizControllerTest {
     mockMvc.perform(post(teamQuizUrl + "/next").session(adminSession))
         .andExpect(status().is3xxRedirection());
   }
+
+  @Test
+  void チーム戦の参加者には文字送りがあり管理者は即時表示になる() throws Exception {
+    MvcResult createResult = mockMvc.perform(post("/rooms/create")
+        .session(adminSession).param("mode", "TEAM"))
+        .andExpect(status().is3xxRedirection()).andReturn();
+    String roomUrl = createResult.getResponse().getRedirectedUrl();
+
+    mockMvc.perform(post(roomUrl + "/join").session(participantSession))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post(roomUrl + "/assign-teams").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    String teamQuizUrl = roomUrl.replace("/rooms/", "/quiz/team/");
+    mockMvc.perform(post(teamQuizUrl + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+
+    MvcResult participantPage = mockMvc.perform(get(teamQuizUrl).session(participantSession))
+        .andExpect(status().isOk()).andReturn();
+    String participantHtml = participantPage.getResponse().getContentAsString();
+    assertTrue(participantHtml.contains("id=\"team-question-text\""),
+        "チーム参加者の問題文には文字送り用の識別子が必要");
+    assertTrue(participantHtml.contains("animateQuestionText("),
+        "チーム参加者には問題文の文字送りスクリプトが必要");
+
+    MvcResult adminPage = mockMvc.perform(get(teamQuizUrl).session(adminSession))
+        .andExpect(status().isOk()).andReturn();
+    String adminHtml = adminPage.getResponse().getContentAsString();
+    assertFalse(adminHtml.contains("id=\"team-question-text\""),
+        "チーム管理者の問題文に参加者向け文字送り識別子を付けない");
+    assertFalse(adminHtml.contains("animateQuestionText("),
+        "チーム管理者には問題文の文字送りスクリプトを付けない");
+  }
 }
