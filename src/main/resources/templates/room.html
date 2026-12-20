@@ -54,7 +54,8 @@
       <form th:if="${room.mode == 'TEAM'}" th:action="@{/quiz/team/{roomId}/start(roomId=${room.id})}" method="post">
         <button type="submit">ゲーム開始</button>
       </form>
-      <form th:if="${room.mode == 'INDIVIDUAL'}" action="/quiz/start" method="post">
+      <form th:if="${room.mode == 'INDIVIDUAL'}" th:action="@{/quiz/individual/{roomId}/start(roomId=${room.id})}"
+        method="post">
         <button type="submit">ゲーム開始</button>
       </form>
     </div>
@@ -103,10 +104,10 @@
       try {
         const statusUrl = roomMode === "TEAM"
           ? `/quiz/team/${roomId}/status`
-          : "/quiz/status";
+          : `/quiz/individual/${roomId}/status`;
         const response = await fetch(statusUrl);
         if (response.ok && await response.json()) {
-          window.location.href = roomMode === "TEAM" ? `/quiz/team/${roomId}` : "/quiz";
+          window.location.href = roomMode === "TEAM" ? `/quiz/team/${roomId}` : `/quiz/individual/${roomId}`;
         }
       } catch (error) {
         console.error("クイズ開始状態の確認に失敗しました。", error);

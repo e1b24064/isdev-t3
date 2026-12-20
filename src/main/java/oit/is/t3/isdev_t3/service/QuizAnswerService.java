@@ -17,6 +17,10 @@ public class QuizAnswerService {
   private final Map<String, Integer> scores = new HashMap<>();
   private final Map<String, String> displayNames = new HashMap<>();
 
+  // Issue #46: 個人戦ルームごとの開始状態・表示中の問題だけを分けて管理する。
+  // 回答権・得点・終了状態は#47で分離するまで、既存の上記フィールド(グローバル)を使い続ける。
+  private final Map<Long, QuizQuestion> currentQuestionByRoom = new HashMap<>();
+
   public synchronized void registerParticipant(String internalId, String displayName) {
     if (internalId != null) {
       scores.putIfAbsent(internalId, 0);
@@ -50,6 +54,24 @@ public class QuizAnswerService {
 
   public synchronized QuizQuestion getCurrentQuestion() {
     return currentQuestion;
+  }
+
+  public synchronized void startForRoom(long roomId, QuizQuestion question) {
+    start(question);
+    currentQuestionByRoom.put(roomId, question);
+  }
+
+  public synchronized void nextQuestionForRoom(long roomId, QuizQuestion question) {
+    nextQuestion(question);
+    currentQuestionByRoom.put(roomId, question);
+  }
+
+  public synchronized boolean isStartedForRoom(long roomId) {
+    return currentQuestionByRoom.get(roomId) != null;
+  }
+
+  public synchronized QuizQuestion getCurrentQuestionForRoom(long roomId) {
+    return currentQuestionByRoom.get(roomId);
   }
 
   public synchronized boolean claim(String internalId, String displayName) {
