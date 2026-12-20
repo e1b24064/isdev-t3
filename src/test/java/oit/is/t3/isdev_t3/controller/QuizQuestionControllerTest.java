@@ -207,4 +207,43 @@ class QuizQuestionControllerTest {
         .andExpect(content().string(containsString("window.location.reload()")))
         .andExpect(content().string(containsString("window.setInterval")));
   }
+
+  @Test
+  void 一方の個人戦ルームを開始してももう一方のルームには問題を表示しない() throws Exception {
+    // ロールは"admin"というユーザー名のときだけADMINになる仕様のため、
+    // 同じadminSessionで2部屋作成する(両方の所有者になる)。
+    String roomAUrl = mockMvc.perform(post("/rooms/create").session(adminSession).param("mode", "INDIVIDUAL"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    String roomBUrl = mockMvc.perform(post("/rooms/create").session(adminSession).param("mode", "INDIVIDUAL"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    long roomAId = Long.parseLong(roomAUrl.substring(roomAUrl.lastIndexOf('/') + 1));
+    long roomBId = Long.parseLong(roomBUrl.substring(roomBUrl.lastIndexOf('/') + 1));
+
+    mockMvc.perform(post("/quiz/individual/" + roomAId + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/quiz/individual/" + roomAId));
+
+    mockMvc.perform(get("/quiz/individual/" + roomAId + "/status").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string("true"));
+    mockMvc.perform(get("/quiz/individual/" + roomBId + "/status").session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string("false"));
+
+    MvcResult roomAResult = mockMvc.perform(get("/quiz/individual/" + roomAId).session(adminSession))
+        .andExpect(status().isOk())
+        .andReturn();
+    String roomAResponse = roomAResult.getResponse().getContentAsString();
+    List<QuizQuestion> questions = quizQuestionMapper.findAll();
+    List<QuizQuestion> displayedInA = questions.stream()
+        .filter(question -> roomAResponse.contains(question.getQuestionText())).toList();
+    org.assertj.core.api.Assertions.assertThat(displayedInA).hasSize(1);
+
+    String roomBResponse = mockMvc.perform(get("/quiz/individual/" + roomBId).session(adminSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("管理者が問題を開始するまでお待ちください。")))
+        .andReturn().getResponse().getContentAsString();
+    questions.forEach(question ->
+        org.assertj.core.api.Assertions.assertThat(roomBResponse).doesNotContain(question.getQuestionText()));
+  }
 }

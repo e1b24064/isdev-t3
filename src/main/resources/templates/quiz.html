@@ -10,7 +10,13 @@
   <main>
     <h1>クイズ</h1>
 
-    <form th:if="${teamNumber == null and isAdmin and !quizStarted}" action="/quiz/start" method="post">
+    <!-- roomId未設定(既存の/quiz経由)のときは旧URLのまま、ルーム経由(/quiz/individual/{roomId})のときは新URLへ。 -->
+    <form th:if="${teamNumber == null and isAdmin and !quizStarted and roomId != null}"
+      th:action="@{/quiz/individual/{roomId}/start(roomId=${roomId})}" method="post">
+      <button type="submit">問題を開始</button>
+    </form>
+    <form th:if="${teamNumber == null and isAdmin and !quizStarted and roomId == null}" action="/quiz/start"
+      method="post">
       <button type="submit">問題を開始</button>
     </form>
 
@@ -79,7 +85,11 @@
         <button type="submit" name="option" value="3" th:text="${question.optionC}">選択肢C</button>
         <button type="submit" name="option" value="4" th:text="${question.optionD}">選択肢D</button>
       </form>
-      <form th:if="${isAdmin and canNext}" action="/quiz/next" method="post">
+      <form th:if="${isAdmin and canNext and roomId != null}" th:action="@{/quiz/individual/{roomId}/next(roomId=${roomId})}"
+        method="post">
+        <button type="submit">次の問題へ</button>
+      </form>
+      <form th:if="${isAdmin and canNext and roomId == null}" action="/quiz/next" method="post">
         <button type="submit">次の問題へ</button>
       </form>
     </section>
