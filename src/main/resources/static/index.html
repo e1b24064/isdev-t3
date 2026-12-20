@@ -4,14 +4,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- アプリ内の主要画面と同じ配色・余白・操作部品を使う。 -->
+  <link rel="stylesheet" href="/css/app.css">
   <title>isdev-t3</title>
 </head>
 
 <body>
-  <main>
+  <main class="page page--home">
     <h1>isdev-t3</h1>
-    <p>クイズアプリへようこそ。</p>
-    <a href="/login">ログイン</a>
+    <p class="home-intro">クイズアプリへようこそ。</p>
+    <!-- ログインをトップ画面の主要操作としてボタン風に表示する。 -->
+    <a class="home-login-link" href="/login">ログイン</a>
   </main>
 </body>
 

@@ -3,25 +3,30 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- タイトル画面の管理人・参加者表示で共通のスタイルを使う。 -->
+  <link rel="stylesheet" href="/css/app.css">
   <title>タイトル画面</title>
 </head>
 
 <body>
-  <main>
+  <main class="page page--title">
     <h1>タイトル画面</h1>
-    <p>ログイン中: <span th:text="${displayName}">表示名</span></p>
+    <p class="user-summary">ログイン中: <span th:text="${displayName}">表示名</span></p>
 
-    <div th:if="${role == 'ADMIN'}">
+    <!-- 管理人だけが部屋作成を開き、個人戦またはチーム戦を選べる。 -->
+    <div class="action-panel action-panel--create" th:if="${role == 'ADMIN'}">
       <details>
         <summary>部屋を作成</summary>
-        <form action="/rooms/create" method="post">
+        <form class="button-row" action="/rooms/create" method="post">
           <button type="submit" name="mode" value="INDIVIDUAL">個人戦</button>
           <button type="submit" name="mode" value="TEAM">チーム戦</button>
         </form>
       </details>
     </div>
 
-    <div th:if="${role == 'PARTICIPANT'}">
+    <!-- 参加者には部屋作成ではなく、部屋IDによる参加フォームを表示する。 -->
+    <div class="action-panel action-panel--join" th:if="${role == 'PARTICIPANT'}">
       <h2>部屋に参加</h2>
       <form action="/rooms/join" method="post">
         <label for="roomId">部屋ID</label>
@@ -30,7 +35,7 @@
       </form>
     </div>
 
-    <form action="/logout" method="post" onsubmit="return confirm('ログアウトしてもよろしいですか？')">
+    <form class="logout-form" action="/logout" method="post" onsubmit="return confirm('ログアウトしてもよろしいですか？')">
       <button type="submit">ログアウト</button>
     </form>
 

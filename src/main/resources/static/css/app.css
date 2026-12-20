@@ -1,0 +1,519 @@
+/* 色はここに集約し、全画面で読みやすい紙面と操作色を共有する。 */
+:root {
+  color-scheme: light;
+  --page: #eef5fa;
+  --paper: #ffffff;
+  --ink: #17324d;
+  --muted: #526b82;
+  --blue: #2867a8;
+  --blue-dark: #194d80;
+  --amber: #e6a936;
+  --mint: #e6f4eb;
+  --line: #cbd9e5;
+  --error: #9c3434;
+  --focus: #a64c00;
+  /* 選択肢ボタンだけ、通常ボタンと区別できる色にする。 */
+  --quiz-night: #18304a;
+  --quiz-blue: #2569c8;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  padding: 1px 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: "BIZ UDPGothic", "Yu Gothic UI", Meiryo, sans-serif;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.page {
+  /* 画面ごとの最大幅を保ちながら、狭い画面では左右余白を自動で縮める。 */
+  width: min(58rem, calc(100% - 2rem));
+  min-width: 0;
+  margin: clamp(1rem, 4vw, 3rem) auto;
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid var(--line);
+  border-top: 5px solid var(--blue);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+
+.page--login,
+.page--result {
+  max-width: 42rem;
+}
+
+.page--title {
+  max-width: 48rem;
+}
+
+.page--home {
+  max-width: 42rem;
+}
+
+.page--quiz {
+  /* クイズ本文は横幅を広めにし、選択肢を並べても読みやすくする。 */
+  max-width: 70rem;
+  border-top-color: var(--amber);
+}
+
+.page>h1 {
+  margin: 0 0 1.5rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(1.6rem, 5vw, 2.15rem);
+  line-height: 1.3;
+}
+
+.page>h1::after {
+  display: block;
+  width: 3.25rem;
+  height: 4px;
+  margin-top: 0.75rem;
+  background: var(--amber);
+  content: "";
+}
+
+h2,
+h3 {
+  line-height: 1.4;
+}
+
+h2 {
+  margin: 1.75rem 0 0.75rem;
+  font-size: clamp(1.2rem, 3.5vw, 1.5rem);
+}
+
+h3 {
+  margin: 1.25rem 0 0.6rem;
+  font-size: 1.1rem;
+}
+
+p {
+  margin: 0.65rem 0;
+}
+
+a {
+  color: var(--blue-dark);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.home-intro {
+  margin-bottom: 1.5rem;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.home-login-link {
+  /* リンクもボタンと同じ高さ・影にし、トップ画面の主要操作だと伝える。 */
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.55rem 1rem;
+  border: 1px solid #194d80;
+  border-radius: 0.5rem;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 0 #194d80, 0 7px 14px rgb(23 50 77 / 18%);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.home-login-link:hover {
+  border-color: var(--blue-dark);
+  background: var(--blue-dark);
+  box-shadow: 0 6px 0 #123a62, 0 9px 16px rgb(23 50 77 / 20%);
+  transform: translateY(-2px);
+  text-decoration: none;
+}
+
+.home-login-link:active {
+  box-shadow: 0 1px 0 #123a62;
+  transform: translateY(3px);
+}
+
+button,
+input,
+select {
+  max-width: 100%;
+  font: inherit;
+}
+
+input,
+select {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #9aafc1;
+  border-radius: 0.25rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+input[type="text"],
+input[type="number"] {
+  width: min(100%, 28rem);
+}
+
+label {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
+  font-weight: 700;
+}
+
+button {
+  /* 下側の濃い影を「厚み」として見せ、クリック時に押し込まれる動きを作る。 */
+  min-height: 2.75rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--blue-dark);
+  border-radius: 0.5rem;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.35;
+  cursor: pointer;
+  box-shadow: 0px 3px 0 var(--blue-dark), 0 7px 14px rgb(23 50 77 / 14%);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--blue-dark);
+  background: var(--blue-dark);
+  box-shadow: 0 6px 0 #123a62, 0 9px 16px rgb(23 50 77 / 18%);
+  transform: translateY(-2px);
+}
+
+button:active:not(:disabled) {
+  box-shadow: 0 1px 0 #123a62;
+  transform: translateY(3px);
+}
+
+button:disabled {
+  /* 操作不可のボタンは影を消し、押せない状態を見た目でも区別する。 */
+  border-color: #9aafc1;
+  background: #e7edf2;
+  color: #526b82;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+:focus-visible {
+  /* キーボード操作中の位置が分かるよう、色のコントラストを持つ輪郭を付ける。 */
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+form {
+  margin: 0.75rem 0;
+}
+
+.form-panel,
+.action-panel {
+  /* ログインフォームとタイトル画面の操作領域で同じ面のルールを使う。 */
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--blue);
+  background: #f5f9fc;
+}
+
+.form-panel button,
+.form-panel input {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.user-summary {
+  margin: 0 0 1.5rem;
+  color: var(--muted);
+}
+
+.action-panel {
+  margin: 1.25rem 0;
+}
+
+.action-panel h2,
+.action-panel summary {
+  margin-top: 0;
+}
+
+.action-panel summary {
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.action-panel details[open] summary {
+  margin-bottom: 1rem;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.logout-form {
+  /* 主操作とログアウトを区切り、誤操作を避けやすくする。 */
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.logout-form button {
+  border-color: #71879a;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 0 #71879a, 0 7px 14px rgb(23 50 77 / 10%);
+}
+
+.logout-form button:hover:not(:disabled) {
+  border-color: #526b82;
+  background: #f5f9fc;
+  box-shadow: 0 6px 0 #526b82, 0 9px 16px rgb(23 50 77 / 14%);
+  color: var(--ink);
+}
+
+.logout-form button:active:not(:disabled) {
+  box-shadow: 0 1px 0 #526b82;
+}
+
+.message,
+.message-box {
+  padding: 0.65rem 0.85rem;
+  border-inline-start: 4px solid var(--amber);
+  background: #fff6df;
+}
+
+.message--error {
+  border-inline-start-color: var(--error);
+  background: #fff0ef;
+  color: var(--error);
+}
+
+.room-meta {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 0.5rem 0.65rem 0;
+  padding: 0.35rem 0.65rem;
+  background: #eaf2f8;
+  overflow-wrap: anywhere;
+}
+
+.person-list,
+.message-list {
+  margin: 0.5rem 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.person-list li,
+.message-list li {
+  /* 長い名前やメッセージも列幅からはみ出さないよう折り返す。 */
+  min-width: 0;
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.person-list li:nth-child(odd) {
+  background: #f5f9fc;
+}
+
+.inline-form {
+  /* 参加者の選択欄と送信ボタンを一組として並べ、狭い画面では折り返す。 */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.team-panel {
+  margin: 1.5rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.team-grid {
+  /* チーム数に応じて列数を自動調整し、各カードの最小幅を確保する。 */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+}
+
+.team-card {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--amber);
+  background: #f5f9fc;
+}
+
+.team-card h3 {
+  margin-top: 0;
+}
+
+.quiz-section {
+  min-width: 0;
+  margin: 1.5rem 0;
+}
+
+.question-panel {
+  /* 問題文は淡い背景と左の色帯で、選択肢や得点から視覚的に分ける。 */
+  min-width: 0;
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border-inline-start: 6px solid var(--blue);
+  background: #f1f7fb;
+}
+
+.question-title,
+.question-panel h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3.8vw, 1.65rem);
+  line-height: 1.7;
+}
+
+.score-line {
+  display: inline-block;
+  padding: 0.35rem 0.75rem;
+  background: var(--mint);
+  font-weight: 700;
+}
+
+.info-line {
+  color: var(--muted);
+}
+
+.choice-list {
+  /* 選択肢は広い画面で2列、スマートフォンでは下のメディア規則で1列にする。 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.choice-list button {
+  /* 回答ボタンは横幅いっぱいのタイルにして、一般操作ボタンと見分けやすくする。 */
+  min-width: 0;
+  min-height: 4rem;
+  padding: 0.85rem 1rem;
+  border: 2px solid #c7d7e8;
+  border-bottom: 5px solid #9db5d1;
+  border-radius: 0.65rem;
+  background: white;
+  color: var(--quiz-night);
+  font-weight: 700;
+  text-align: start;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 0 #9db5d1, 0 7px 12px rgb(24 48 74 / 10%);
+}
+
+.choice-list button:hover:not(:disabled) {
+  border-color: var(--quiz-blue);
+  border-bottom-color: #174b93;
+  background: #eff6ff;
+  box-shadow: 0 6px 0 #174b93, 0 10px 16px rgb(24 48 74 / 16%);
+  transform: translateY(-2px);
+}
+
+.choice-list button:active:not(:disabled) {
+  border-bottom-width: 2px;
+  box-shadow: 0 1px 0 #174b93;
+  transform: translateY(3px);
+}
+
+.choice-list button:disabled {
+  /* 解答権がない選択肢には影や浮き動作を適用しない。 */
+  border-color: #d7dfe7;
+  border-bottom-width: 2px;
+  background: #edf0f3;
+  color: #637386;
+  box-shadow: none;
+  transform: none;
+}
+
+.message-list {
+  max-height: 14rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+}
+
+.team-score-list p {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.45rem 0.7rem;
+  background: var(--mint);
+}
+
+.result-mode {
+  color: var(--muted);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.ranking-list {
+  /* 順位番号を残し、名前と得点の行をランキングとして読み取れるようにする。 */
+  margin: 1rem 0;
+  padding-inline-start: 2.5rem;
+}
+
+.ranking-list li {
+  padding: 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ranking-list li::marker {
+  color: var(--blue-dark);
+  font-weight: 700;
+}
+
+.ranking-score {
+  font-weight: 700;
+}
+
+/* 小さい画面では選択肢を一列にし、操作幅を確保して横はみ出しを防ぐ。 */
+@media (max-width: 40rem) {
+
+  /* 640px以下では余白を詰め、主要な操作と回答を縦に並べる。 */
+  .page {
+    width: calc(100% - 1rem);
+    margin: 0.5rem auto;
+    padding: 1.1rem;
+  }
+
+  .choice-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inline-form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inline-form>* {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* OSで動きを抑える設定を選んだ利用者には、ボタンの遷移も最小限にする。 */
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

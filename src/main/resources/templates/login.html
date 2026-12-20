@@ -3,21 +3,25 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- CSSはstatic/css/app.cssから配信され、全主要画面で共有する。 -->
+  <link rel="stylesheet" href="/css/app.css">
   <title>ログイン</title>
 </head>
 
 <body>
-  <main>
+  <main class="page page--login">
+    <!-- titleが設定された案内表示では見出しだけ差し替え、通常のログインフォームは出さない。 -->
     <h1 th:if="${title == null}">ログイン</h1>
     <h1 th:if="${title != null}" th:text="${title}"></h1>
 
-    <form th:if="${title == null}" action="/login" method="post">
+    <form class="form-panel" th:if="${title == null}" action="/login" method="post">
       <label for="username">ユーザー名</label>
       <input id="username" name="username" type="text" required>
       <button type="submit">ログイン</button>
     </form>
 
-    <p th:if="${error != null}" th:text="${error}"></p>
+    <p class="message message--error" th:if="${error != null}" th:text="${error}"></p>
   </main>
 </body>
 
