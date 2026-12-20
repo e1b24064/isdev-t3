@@ -3,17 +3,21 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 結果画面も共通CSSを使い、順位・名前・得点の見せ方を統一する。 -->
+  <link rel="stylesheet" href="/css/app.css">
   <title>結果画面</title>
 </head>
 
 <body>
-  <main>
+  <main class="page page--result">
     <h1>結果画面</h1>
-    <p th:text="${mode == 'INDIVIDUAL'} ? '個人戦の結果' : 'チーム戦の結果'"></p>
-    <ol>
+    <p class="result-mode" th:text="${mode == 'INDIVIDUAL'} ? '個人戦の結果' : 'チーム戦の結果'"></p>
+    <!-- 順序付きリストの番号を順位として利用する。 -->
+    <ol class="ranking-list">
       <li th:each="entry : ${ranking}">
-        <span th:text="${entry.name}"></span>:
-        <span th:text="${entry.score}"></span>点
+        <span class="ranking-name" th:text="${entry.name}"></span>:
+        <span class="ranking-score" th:text="${entry.score}"></span>点
       </li>
     </ol>
   </main>
