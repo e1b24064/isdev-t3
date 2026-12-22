@@ -243,7 +243,93 @@ class QuizQuestionControllerTest {
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("管理者が問題を開始するまでお待ちください。")))
         .andReturn().getResponse().getContentAsString();
-    questions.forEach(question ->
-        org.assertj.core.api.Assertions.assertThat(roomBResponse).doesNotContain(question.getQuestionText()));
+    questions.forEach(question -> org.assertj.core.api.Assertions.assertThat(roomBResponse)
+        .doesNotContain(question.getQuestionText()));
+  }
+
+  @Test
+  void 回答と得点は個人戦ルームごとに独立する() throws Exception {
+    long roomAId = createIndividualRoom();
+    long roomBId = createIndividualRoom();
+    startIndividualRoom(roomAId);
+    startIndividualRoom(roomBId);
+
+    QuizQuestion questionA = quizAnswerService.getCurrentQuestionForRoom(roomAId);
+    QuizQuestion questionB = quizAnswerService.getCurrentQuestionForRoom(roomBId);
+    mockMvc.perform(post("/quiz/individual/" + roomAId + "/answer").session(participantSession)
+        .param("option", String.valueOf(questionA.getCorrectOption())))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/quiz/individual/" + roomAId));
+
+    mockMvc.perform(get("/quiz/individual/" + roomAId).session(participantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("得点: <span>10</span>")))
+        .andExpect(content().string(not(containsString("name=\"option\""))));
+    mockMvc.perform(get("/quiz/individual/" + roomBId).session(participantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("得点: <span>0</span>")))
+        .andExpect(content().string(containsString("name=\"option\"")));
+
+    mockMvc.perform(post("/quiz/individual/" + roomBId + "/answer").session(participantSession)
+        .param("option", String.valueOf(questionB.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getScore(roomAId,
+        (String) participantSession.getAttribute("internalId"))).isEqualTo(10);
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getScore(roomBId,
+        (String) participantSession.getAttribute("internalId"))).isEqualTo(10);
+  }
+
+  @Test
+  void 次問と三十点到達後の終了状態は個人戦ルームごとに独立する() throws Exception {
+    long roomAId = createIndividualRoom();
+    long roomBId = createIndividualRoom();
+    startIndividualRoom(roomAId);
+    startIndividualRoom(roomBId);
+    QuizQuestion roomBQuestion = quizAnswerService.getCurrentQuestionForRoom(roomBId);
+
+    // Aだけ進め、Bの表示中の問題と進行状態が保たれることを確認する。
+    QuizQuestion firstAQuestion = quizAnswerService.getCurrentQuestionForRoom(roomAId);
+    mockMvc.perform(post("/quiz/individual/" + roomAId + "/answer").session(participantSession)
+        .param("option", String.valueOf(firstAQuestion.getCorrectOption())))
+        .andExpect(status().is3xxRedirection());
+    mockMvc.perform(post("/quiz/individual/" + roomAId + "/next").session(adminSession))
+        .andExpect(status().is3xxRedirection());
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getCurrentQuestionForRoom(roomAId).getId())
+        .isNotEqualTo(firstAQuestion.getId());
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getCurrentQuestionForRoom(roomBId).getId())
+        .isEqualTo(roomBQuestion.getId());
+
+    // Aでは正解を重ねて30点にし、未回答のBには終了状態を波及させない。
+    for (int i = 0; i < 2; i++) {
+      QuizQuestion currentAQuestion = quizAnswerService.getCurrentQuestionForRoom(roomAId);
+      mockMvc.perform(post("/quiz/individual/" + roomAId + "/answer").session(participantSession)
+          .param("option", String.valueOf(currentAQuestion.getCorrectOption())))
+          .andExpect(status().is3xxRedirection());
+      if (i == 0) {
+        mockMvc.perform(post("/quiz/individual/" + roomAId + "/next").session(adminSession))
+            .andExpect(status().is3xxRedirection());
+      }
+    }
+
+    mockMvc.perform(get("/quiz/individual/" + roomAId).session(participantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(containsString("ゲーム終了")))
+        .andExpect(content().string(not(containsString("name=\"option\""))));
+    mockMvc.perform(get("/quiz/individual/" + roomBId).session(participantSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(not(containsString("ゲーム終了"))))
+        .andExpect(content().string(containsString("name=\"option\"")));
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.isFinished(roomBId)).isFalse();
+  }
+
+  private long createIndividualRoom() throws Exception {
+    String roomUrl = mockMvc.perform(post("/rooms/create").session(adminSession).param("mode", "INDIVIDUAL"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    return Long.parseLong(roomUrl.substring(roomUrl.lastIndexOf('/') + 1));
+  }
+
+  private void startIndividualRoom(long roomId) throws Exception {
+    mockMvc.perform(post("/quiz/individual/" + roomId + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
   }
 }
