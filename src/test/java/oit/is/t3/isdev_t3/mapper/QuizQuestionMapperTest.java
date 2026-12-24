@@ -15,30 +15,15 @@ class QuizQuestionMapperTest {
   private QuizQuestionMapper quizQuestionMapper;
 
   @Test
-  void 登録済み問題の問題文選択肢正解情報を取得できる() {
+  void 登録済み問題を100件重複なく4ジャンルで取得できる() {
     List<QuizQuestion> questions = quizQuestionMapper.findAll();
 
-    assertThat(questions).hasSizeGreaterThanOrEqualTo(3);
-    QuizQuestion capitalQuestion = questions.stream()
-        .filter(question -> question.getQuestionText().equals("日本の首都はどこ？"))
-        .findFirst()
-        .orElseThrow();
-    assertThat(capitalQuestion.getId()).isPositive();
-    assertThat(capitalQuestion.getOptionA()).isEqualTo("大阪");
-    assertThat(capitalQuestion.getOptionB()).isEqualTo("東京");
-    assertThat(capitalQuestion.getOptionC()).isEqualTo("京都");
-    assertThat(capitalQuestion.getOptionD()).isEqualTo("札幌");
-    assertThat(capitalQuestion.getCorrectOption()).isEqualTo(2);
-
-    QuizQuestion planetQuestion = questions.stream()
-        .filter(question -> question.getQuestionText().equals("最も太陽に近い惑星はどれ？"))
-        .findFirst()
-        .orElseThrow();
-    assertThat(planetQuestion.getId()).isPositive();
-    assertThat(planetQuestion.getCorrectOption()).isEqualTo(4);
-
+    assertThat(questions).hasSize(100);
+    assertThat(questions).extracting(QuizQuestion::getQuestionText).doesNotHaveDuplicates();
     assertThat(questions).allSatisfy(question -> {
       assertThat(question.getId()).isPositive();
+      assertThat(question.getGenreId()).isBetween(1, 4);
+      assertThat(question.getGenre()).isNotBlank();
       assertThat(question.getQuestionText()).isNotBlank();
       assertThat(question.getOptionA()).isNotBlank();
       assertThat(question.getOptionB()).isNotBlank();
@@ -46,28 +31,19 @@ class QuizQuestionMapperTest {
       assertThat(question.getOptionD()).isNotBlank();
       assertThat(question.getCorrectOption()).isBetween(1, 4);
     });
+    assertThat(questions.stream().map(QuizQuestion::getGenre).distinct()).containsExactlyInAnyOrder(
+        "地理", "モンスト", "HUNTER×HUNTER", "バスケ");
+    assertThat(questions).filteredOn(question -> question.getGenreId() == 1).hasSize(25);
+    assertThat(questions).filteredOn(question -> question.getGenreId() == 2).hasSize(25);
+    assertThat(questions).filteredOn(question -> question.getGenreId() == 3).hasSize(25);
+    assertThat(questions).filteredOn(question -> question.getGenreId() == 4).hasSize(25);
   }
 
   @Test
-  void 追加した問題を含めて合計103件取得できる() {
-    List<QuizQuestion> questions = quizQuestionMapper.findAll();
-
-    assertThat(questions).hasSize(103);
-
-    assertThat(questions).allSatisfy(question -> {
-      assertThat(question.getId()).isPositive();
-      assertThat(question.getQuestionText()).isNotBlank();
-      assertThat(question.getOptionA()).isNotBlank();
-      assertThat(question.getOptionB()).isNotBlank();
-      assertThat(question.getOptionC()).isNotBlank();
-      assertThat(question.getOptionD()).isNotBlank();
-      assertThat(question.getCorrectOption()).isBetween(1, 4);
-    });
-
-    long distinctQuestionTexts = questions.stream()
-        .map(QuizQuestion::getQuestionText)
-        .distinct()
-        .count();
-    assertThat(distinctQuestionTexts).isEqualTo(103);
+  void ジャンル別検索とジャンル一覧を取得できる() {
+    assertThat(quizQuestionMapper.findByGenre("地理")).hasSize(25);
+    assertThat(quizQuestionMapper.findByGenreId(2)).hasSize(25);
+    assertThat(quizQuestionMapper.findGenres()).containsExactlyInAnyOrder(
+        "地理", "モンスト", "HUNTER×HUNTER", "バスケ");
   }
 }

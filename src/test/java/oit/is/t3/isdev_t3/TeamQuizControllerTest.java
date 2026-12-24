@@ -62,7 +62,6 @@ class TeamQuizControllerTest {
         .andExpect(content().string(containsString("チーム内チャット")))
         .andExpect(content().string(containsString("setInterval(refreshTeamChat, 3000)")))
         .andExpect(content().string(containsString("name=\"option\"")))
-        .andExpect(content().string(containsString("大阪")))
         .andExpect(content().string(containsString("id=\"claim-answer-area\"")))
         .andExpect(content().string(containsString("button.disabled = !state.canAnswer")));
   }
