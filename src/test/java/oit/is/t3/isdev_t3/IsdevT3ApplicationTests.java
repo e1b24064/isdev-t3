@@ -48,7 +48,7 @@ class IsdevT3ApplicationTests {
         Integer.class);
 
     assertEquals(0, usersTableCount);
-    assertEquals(103, quizQuestionCount);
+    assertEquals(100, quizQuestionCount);
   }
 
   @Test

@@ -9,6 +9,8 @@ public class QuizQuestion {
   private String optionC;
   private String optionD;
   private int correctOption;
+  private int genreId;
+  private String genre;
 
   public long getId() {
     return id;
@@ -64,5 +66,21 @@ public class QuizQuestion {
 
   public void setCorrectOption(int correctOption) {
     this.correctOption = correctOption;
+  }
+
+  public int getGenreId() {
+    return genreId;
+  }
+
+  public void setGenreId(int genreId) {
+    this.genreId = genreId;
+  }
+
+  public String getGenre() {
+    return genre;
+  }
+
+  public void setGenre(String genre) {
+    this.genre = genre;
   }
 }
