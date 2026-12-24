@@ -17,9 +17,8 @@ public class QuizAnswerService {
   private final Map<String, Integer> scores = new HashMap<>();
   private final Map<String, String> displayNames = new HashMap<>();
 
-  // Issue #46: 個人戦ルームごとの開始状態・表示中の問題だけを分けて管理する。
-  // 回答権・得点・終了状態は#47で分離するまで、既存の上記フィールド(グローバル)を使い続ける。
-  private final Map<Long, QuizQuestion> currentQuestionByRoom = new HashMap<>();
+  // 旧 /quiz の状態は維持しつつ、ルーム戦は状態一式を別々に保持する。
+  private final Map<Long, IndividualRoomState> individualRooms = new HashMap<>();
 
   public synchronized void registerParticipant(String internalId, String displayName) {
     if (internalId != null) {
@@ -57,21 +56,91 @@ public class QuizAnswerService {
   }
 
   public synchronized void startForRoom(long roomId, QuizQuestion question) {
-    start(question);
-    currentQuestionByRoom.put(roomId, question);
+    IndividualRoomState state = new IndividualRoomState();
+    state.currentQuestion = question;
+    individualRooms.put(roomId, state);
   }
 
   public synchronized void nextQuestionForRoom(long roomId, QuizQuestion question) {
-    nextQuestion(question);
-    currentQuestionByRoom.put(roomId, question);
+    IndividualRoomState state = individualRooms.get(roomId);
+    if (state == null || state.finished) {
+      return;
+    }
+    state.currentQuestion = question;
+    state.answerer = null;
+    state.answered = false;
   }
 
   public synchronized boolean isStartedForRoom(long roomId) {
-    return currentQuestionByRoom.get(roomId) != null;
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state != null && state.currentQuestion != null;
   }
 
   public synchronized QuizQuestion getCurrentQuestionForRoom(long roomId) {
-    return currentQuestionByRoom.get(roomId);
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state == null ? null : state.currentQuestion;
+  }
+
+  public synchronized boolean canAttempt(long roomId, String internalId, String displayName) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    if (state == null) {
+      return false;
+    }
+    registerParticipant(state, internalId, displayName);
+    return state.currentQuestion != null && !state.answered && !state.finished
+        && (state.answerer == null || internalId.equals(state.answerer));
+  }
+
+  public synchronized boolean hasAnswerer(long roomId) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state != null && state.answerer != null;
+  }
+
+  public synchronized boolean isAnswered(long roomId) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state != null && state.answered;
+  }
+
+  public synchronized boolean isFinished(long roomId) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state != null && state.finished;
+  }
+
+  public synchronized int getScore(long roomId, String internalId) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    return state == null || internalId == null ? 0 : state.scores.getOrDefault(internalId, 0);
+  }
+
+  public synchronized AnswerResult answer(long roomId, String internalId, String displayName,
+      int selectedOption) {
+    IndividualRoomState state = individualRooms.get(roomId);
+    if (state == null) {
+      return AnswerResult.notAllowed(0);
+    }
+    registerParticipant(state, internalId, displayName);
+    if (state.currentQuestion == null || state.finished || state.answered
+        || (state.answerer != null && !internalId.equals(state.answerer))) {
+      return AnswerResult.notAllowed(getScore(roomId, internalId));
+    }
+
+    state.answerer = internalId;
+    boolean correct = state.currentQuestion.getCorrectOption() == selectedOption;
+    int score = getScore(roomId, internalId) + (correct ? 10 : -10);
+    state.scores.put(internalId, score);
+    state.answered = true;
+    if (score >= TARGET_SCORE) {
+      state.finished = true;
+    }
+    return new AnswerResult(true, correct, score);
+  }
+
+  private void registerParticipant(IndividualRoomState state, String internalId, String displayName) {
+    if (internalId != null) {
+      state.scores.putIfAbsent(internalId, 0);
+      if (displayName != null) {
+        state.displayNames.put(internalId, displayName);
+      }
+    }
   }
 
   public synchronized boolean claim(String internalId, String displayName) {
@@ -141,5 +210,15 @@ public class QuizAnswerService {
     static AnswerResult notAllowed(int score) {
       return new AnswerResult(false, false, score);
     }
+  }
+
+  private static class IndividualRoomState {
+
+    private QuizQuestion currentQuestion;
+    private String answerer;
+    private boolean answered;
+    private boolean finished;
+    private final Map<String, Integer> scores = new HashMap<>();
+    private final Map<String, String> displayNames = new HashMap<>();
   }
 }

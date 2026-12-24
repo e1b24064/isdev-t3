@@ -113,12 +113,14 @@ public class QuizQuestionController {
     model.addAttribute("isAdmin", "ADMIN".equals(role));
     String username = (String) session.getAttribute("username");
     String internalId = (String) session.getAttribute("internalId");
-    model.addAttribute("canAnswer", quizAnswerService.canAttempt(internalId, username));
-    model.addAttribute("answerClaimed", quizAnswerService.hasAnswerer());
-    model.addAttribute("isAnswered", quizAnswerService.isAnswered());
-    model.addAttribute("isFinished", quizAnswerService.isFinished());
-    model.addAttribute("canNext", quizAnswerService.isAnswered() && !quizAnswerService.isFinished());
-    model.addAttribute("score", quizAnswerService.getScore(internalId));
+    // ルームの表示可否・得点は、そのルームの進行状態だけから作る。
+    model.addAttribute("canAnswer", quizAnswerService.canAttempt(roomId, internalId, username));
+    model.addAttribute("answerClaimed", quizAnswerService.hasAnswerer(roomId));
+    model.addAttribute("isAnswered", quizAnswerService.isAnswered(roomId));
+    model.addAttribute("isFinished", quizAnswerService.isFinished(roomId));
+    model.addAttribute("canNext", quizAnswerService.isAnswered(roomId)
+        && !quizAnswerService.isFinished(roomId));
+    model.addAttribute("score", quizAnswerService.getScore(roomId, internalId));
     return "quiz";
   }
 

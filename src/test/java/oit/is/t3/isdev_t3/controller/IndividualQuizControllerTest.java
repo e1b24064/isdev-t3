@@ -113,6 +113,29 @@ class IndividualQuizControllerTest {
   }
 
   @Test
+  void ルーム別回答URLでは同じ参加者が各ルームで独立して回答できる() throws Exception {
+    long firstRoomId = createIndividualRoom();
+    long secondRoomId = createIndividualRoom();
+    startIndividualRoom(firstRoomId);
+    startIndividualRoom(secondRoomId);
+    QuizQuestion firstQuestion = quizAnswerService.getCurrentQuestionForRoom(firstRoomId);
+    QuizQuestion secondQuestion = quizAnswerService.getCurrentQuestionForRoom(secondRoomId);
+
+    mockMvc.perform(post("/quiz/individual/" + firstRoomId + "/answer").session(firstParticipantSession)
+        .param("option", String.valueOf(firstQuestion.getCorrectOption())))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/quiz/individual/" + firstRoomId));
+    mockMvc.perform(post("/quiz/individual/" + secondRoomId + "/answer").session(firstParticipantSession)
+        .param("option", String.valueOf(secondQuestion.getCorrectOption())))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/quiz/individual/" + secondRoomId));
+
+    String participantId = (String) firstParticipantSession.getAttribute("internalId");
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getScore(firstRoomId, participantId)).isEqualTo(10);
+    org.assertj.core.api.Assertions.assertThat(quizAnswerService.getScore(secondRoomId, participantId)).isEqualTo(10);
+  }
+
+  @Test
   void 個人戦の参加者には文字送りがあり管理者は即時表示になる() throws Exception {
     MvcResult participantPage = mockMvc.perform(get("/quiz").session(firstParticipantSession))
         .andExpect(status().isOk()).andReturn();
@@ -137,5 +160,16 @@ class IndividualQuizControllerTest {
         .param("username", username).param("password", "p@ss"))
         .andExpect(status().is3xxRedirection());
     return session;
+  }
+
+  private long createIndividualRoom() throws Exception {
+    String roomUrl = mockMvc.perform(post("/rooms/create").session(adminSession).param("mode", "INDIVIDUAL"))
+        .andExpect(status().is3xxRedirection()).andReturn().getResponse().getRedirectedUrl();
+    return Long.parseLong(roomUrl.substring(roomUrl.lastIndexOf('/') + 1));
+  }
+
+  private void startIndividualRoom(long roomId) throws Exception {
+    mockMvc.perform(post("/quiz/individual/" + roomId + "/start").session(adminSession))
+        .andExpect(status().is3xxRedirection());
   }
 }
